@@ -59,7 +59,8 @@ func malformedInventoryFails(_ fixture: String) {
         ContainerSummary(id: "3", name: "bazarr", image: "linuxserver/bazarr", state: .exited, stackName: "Media-Stack")
     ]
     #expect(ContainerInventory.search(containers, query: "") == containers)
-    #expect(ContainerInventory.search(containers, query: "JELLY").map(\.id) == ["1"])
+    #expect(ContainerInventory.search(containers, query: "  \n") == containers)
+    #expect(ContainerInventory.search(containers, query: " JELLY\n").map(\.id) == ["1"])
     #expect(ContainerInventory.search(containers, query: "SERVER").map(\.id) == ["1", "3"])
     #expect(ContainerInventory.search(containers, query: "MEDIA").map(\.id) == ["1", "3"])
     #expect(ContainerInventory.search(containers, query: "missing").isEmpty)

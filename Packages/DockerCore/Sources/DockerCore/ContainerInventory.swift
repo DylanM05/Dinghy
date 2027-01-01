@@ -113,6 +113,7 @@ public struct ContainerSummary: Identifiable, Codable, Hashable, Sendable {
 
 public enum ContainerInventory {
     public static func search(_ containers: [ContainerSummary], query: String) -> [ContainerSummary] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return containers }
         return containers.filter {
             $0.name.localizedCaseInsensitiveContains(query)
