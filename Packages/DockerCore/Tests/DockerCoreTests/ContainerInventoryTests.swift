@@ -2,6 +2,11 @@ import DockerCore
 import Foundation
 import Testing
 
+@Test func emptyInventory() throws {
+    let containers = try ContainerInventory.decode(from: Data("[]".utf8))
+    #expect(containers.isEmpty)
+}
+
 @Test func decodesContainerInventory() throws {
     let data = Data(#"""
     [
@@ -13,6 +18,7 @@ import Testing
     ]
     """#.utf8)
     let containers = try ContainerInventory.decode(from: data)
+    try #require(containers.count == 3)
     #expect(containers.map(\.name) == ["Alpha", "c", "zebra"])
     let first = containers[0]
     #expect(first.state == .exited && first.health == .unhealthy && first.isUnhealthy)

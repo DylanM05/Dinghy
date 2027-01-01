@@ -113,12 +113,13 @@ public struct ContainerSummary: Identifiable, Codable, Hashable, Sendable {
 
 public enum ContainerInventory {
     public static func decode(from data: Data) throws -> [ContainerSummary] {
-        try JSONDecoder().decode([RawContainer].self, from: data).map { raw in
+        let slashes = CharacterSet(charactersIn: "/")
+        return try JSONDecoder().decode([RawContainer].self, from: data).map { raw in
             let labels = raw.Labels ?? [:]
             let status = raw.Status ?? ""
             return ContainerSummary(
                 id: raw.Id,
-                name: (raw.Names?.first ?? raw.Id).trimmingCharacters(in: CharacterSet(charactersIn: "/")),
+                name: (raw.Names?.first ?? raw.Id).trimmingCharacters(in: slashes),
                 image: raw.Image ?? "unknown",
                 state: ContainerState(dockerState: raw.State ?? "unknown"),
                 health: ContainerHealth(statusText: status),
@@ -149,5 +150,5 @@ private struct RawContainer: Decodable {
 private struct RawPort: Decodable {
     let PrivatePort: Int
     let PublicPort: Int?
-    let Type: String?
+    let `Type`: String?
 }
