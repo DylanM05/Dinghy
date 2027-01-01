@@ -33,11 +33,15 @@ private final class InventoryStubProtocol: URLProtocol, @unchecked Sendable {
     await #expect(throws: PortainerInventoryTransportError.invalidRequest) {
         try await insecure.data(for: URLRequest(url: URL(string: "http://example.com")!))
     }
+    var withBody = URLRequest(url: address.url)
+    withBody.httpBody = Data([1])
+    await #expect(throws: PortainerInventoryTransportError.invalidRequest) { try await transport.data(for: withBody) }
     transport.invalidate()
+    await #expect(throws: CancellationError.self) { try await client.discoverEnvironments() }
 }
 
 @Test func inventoryTransportRefusesEveryRedirect() {
-    let delegate = InventoryRedirectDelegate()
+    let delegate = InventorySessionDelegate()
     let session = URLSession(configuration: .ephemeral)
     defer { session.invalidateAndCancel() }
     let original = URL(string: "https://example.com/")!

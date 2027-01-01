@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 public enum PortainerInventoryTransportError: Error, Equatable, Sendable {
     case invalidRequest
@@ -7,6 +8,7 @@ public enum PortainerInventoryTransportError: Error, Equatable, Sendable {
 /// An isolated, system-trust HTTPS transport for one inventory server origin.
 public final class PortainerInventoryTransport: Sendable {
     private let address: ServerAddress
+    private let delegate = InventorySessionDelegate()
     private let session: URLSession
 
     public convenience init(address: ServerAddress) {
@@ -16,11 +18,12 @@ public final class PortainerInventoryTransport: Sendable {
     init(address: ServerAddress, configuration: URLSessionConfiguration?) {
         self.address = address
         self.session = URLSession(configuration: .isolated(copying: configuration),
-                                  delegate: InventoryRedirectDelegate(), delegateQueue: nil)
+                                  delegate: delegate, delegateQueue: nil)
     }
 
     /// Suitable for the inventory client's `http` initializer.
     public func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        guard !delegate.isInvalidated else { throw CancellationError() }
         guard address.url.scheme?.lowercased() == "https",
               request.url?.scheme?.lowercased() == "https",
               request.httpMethod == "GET",
@@ -28,11 +31,14 @@ public final class PortainerInventoryTransport: Sendable {
               RedirectPolicy.allows(original: address.url, destination: request.url, invalidated: false) else {
             throw PortainerInventoryTransportError.invalidRequest
         }
-        return try await session.data(for: request)
+        let result = try await session.data(for: request)
+        guard !delegate.isInvalidated else { throw CancellationError() }
+        return result
     }
 
     public func invalidate() {
-        session.invalidateAndCancel()
+        delegate.invalidate()
+        session.getAllTasks { tasks in tasks.forEach { $0.cancel() } }
     }
 
     deinit {
@@ -40,7 +46,18 @@ public final class PortainerInventoryTransport: Sendable {
     }
 }
 
-final class InventoryRedirectDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+final class InventorySessionDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    private let invalidated = OSAllocatedUnfairLock(initialState: false)
+
+    var isInvalidated: Bool { invalidated.withLock { $0 } }
+
+    func invalidate() { invalidated.withLock { $0 = true } }
+
+    // A request can pass the initial guard just before invalidation.
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+        if isInvalidated { task.cancel() }
+    }
+
     func urlSession(
         _ session: URLSession,
         task: URLSessionTask,
