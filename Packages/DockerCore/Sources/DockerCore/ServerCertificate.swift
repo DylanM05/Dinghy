@@ -1,5 +1,7 @@
+import CryptoKit
 import Darwin
 import Foundation
+import Security
 
 /// A saved leaf fingerprint bound to one TLS endpoint. This value does not evaluate trust.
 public struct ServerCertificate: Codable, Hashable, Sendable {
@@ -14,6 +16,13 @@ public struct ServerCertificate: Codable, Hashable, Sendable {
         self.host = normalizedHost
         self.port = port
         self.sha256 = sha256.lowercased()
+    }
+
+    init?(trust: SecTrust, host: String, port: Int) {
+        guard let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
+              let leaf = chain.first else { return nil }
+        let digest = SHA256.hash(data: SecCertificateCopyData(leaf) as Data)
+        self.init(host: host, port: port, sha256: digest.map { String(format: "%02x", $0) }.joined())
     }
 
     private enum CodingKeys: String, CodingKey { case host, port, sha256 }
