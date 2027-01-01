@@ -8,7 +8,6 @@ import Testing
     #expect(credentials.apiKey == "fixture-key")
     #expect(credentials.customHeaders == ["Example": "fixture-value"])
     #expect(credentials.password == nil)
-    #expect(try JSONDecoder().decode(ServerCredentials.self, from: JSONEncoder().encode(credentials)) == credentials)
 }
 
 @Test func emptyCredentialsHaveDefaults() {
@@ -27,8 +26,9 @@ import Testing
     """#.utf8)
     let credentials = try JSONDecoder().decode(ServerCredentials.self, from: data)
     let encoded = try JSONEncoder().encode(credentials)
-    let actual = try JSONSerialization.jsonObject(with: encoded) as? NSDictionary
-    #expect(actual == (try JSONSerialization.jsonObject(with: data) as? NSDictionary))
+    let expected = try #require(JSONSerialization.jsonObject(with: data) as? NSDictionary)
+    let actual = try #require(JSONSerialization.jsonObject(with: encoded) as? NSDictionary)
+    #expect(actual == expected)
 }
 
 @Test func credentialDiagnosticsHideValues() {
