@@ -60,3 +60,55 @@ import Testing
     let second = Task { try await after.discoverEnvironments() }
     await #expect(throws: CancellationError.self) { try await second.value }
 }
+
+@Test func portainerHTTPClientValidatesResponses() async throws {
+    let address = ServerAddress("https://example.com/proxy/")!
+    let body = Data(#"[{"Id":1,"Name":"Local","Type":1,"Status":1}]"#.utf8)
+    for status in [200, 204, 299, 301, 302, 399, 401, 403, 404, 500] {
+        let client = PortainerInventoryClient(http: { request in
+            #expect(request.httpMethod == "GET")
+            #expect(request.url?.absoluteString == "https://example.com/proxy/api/endpoints")
+            return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil,
+                                          headerFields: ["Location": "https://secret.example/path"])!)
+        }, address: address)
+        switch status {
+        case 200...299:
+            #expect(try await client.discoverEnvironments().environments.count == 1)
+        case 300...399:
+            await #expect(throws: PortainerInventoryHTTPError.redirect(statusCode: status)) {
+                try await client.discoverEnvironments()
+            }
+        case 401, 403:
+            await #expect(throws: PortainerInventoryHTTPError.authenticationFailed(statusCode: status)) {
+                try await client.discoverEnvironments()
+            }
+        default:
+            await #expect(throws: PortainerInventoryHTTPError.serverError(statusCode: status)) {
+                try await client.discoverEnvironments()
+            }
+        }
+    }
+}
+
+@Test func portainerHTTPClientPropagatesTransportAndCancellation() async throws {
+    let address = ServerAddress("https://example.com")!
+    let nonHTTP = PortainerInventoryClient(http: { request in
+        (Data("[]".utf8), URLResponse(url: request.url!, mimeType: nil, expectedContentLength: 0, textEncodingName: nil))
+    }, address: address)
+    await #expect(throws: PortainerInventoryHTTPError.nonHTTPResponse) { try await nonHTTP.discoverEnvironments() }
+
+    let offline = PortainerInventoryClient(http: { _ in throw URLError(.notConnectedToInternet) }, address: address)
+    do {
+        _ = try await offline.discoverEnvironments()
+        Issue.record("Expected offline error")
+    } catch let error as URLError {
+        #expect(error.code == .notConnectedToInternet)
+    }
+
+    let cancelled = PortainerInventoryClient(http: { request in
+        withUnsafeCurrentTask { $0?.cancel() }
+        return (Data("[]".utf8), HTTPURLResponse(url: request.url!, statusCode: 500, httpVersion: nil, headerFields: nil)!)
+    }, address: address)
+    let task = Task { try await cancelled.discoverEnvironments() }
+    await #expect(throws: CancellationError.self) { try await task.value }
+}
