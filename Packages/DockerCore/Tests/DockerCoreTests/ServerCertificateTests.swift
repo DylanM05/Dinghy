@@ -35,3 +35,13 @@ import Testing
         }
     }
 }
+
+@Test(arguments: ["example.com:443", "[garbage:garbage]", "example\0.test", "::1%", "host%00"])
+func rejectsMalformedCertificateHosts(_ host: String) throws {
+    let hash = String(repeating: "a", count: 64)
+    #expect(ServerCertificate(host: host, port: 443, sha256: hash) == nil)
+    let data = try JSONSerialization.data(withJSONObject: ["host": host, "port": 443, "sha256": hash])
+    #expect(throws: DecodingError.self) {
+        try JSONDecoder().decode(ServerCertificate.self, from: data)
+    }
+}

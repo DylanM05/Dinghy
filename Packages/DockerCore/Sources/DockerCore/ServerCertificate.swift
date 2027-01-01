@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 /// A saved leaf fingerprint bound to one TLS endpoint. This value does not evaluate trust.
@@ -25,7 +26,10 @@ public struct ServerCertificate: Codable, Hashable, Sendable {
         let port = try values.decode(Int.self, forKey: .port)
         let sha256 = try values.decode(String.self, forKey: .sha256)
         guard let certificate = Self(host: host, port: port, sha256: sha256) else {
-            throw DecodingError.dataCorruptedError(forKey: .sha256, in: values, debugDescription: "Invalid certificate pin")
+            throw DecodingError.dataCorrupted(.init(
+                codingPath: decoder.codingPath,
+                debugDescription: "Invalid certificate endpoint or SHA-256 fingerprint"
+            ))
         }
         self = certificate
     }
@@ -47,6 +51,18 @@ public struct ServerCertificate: Codable, Hashable, Sendable {
             name = name.dropFirst().dropLast()
         }
         guard !name.isEmpty, !name.contains(where: { $0.isWhitespace || "[]/?#@".contains($0) }) else {
+            return nil
+        }
+        guard host.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        if name.contains(":") {
+            let parts = name.split(separator: "%", omittingEmptySubsequences: false)
+            var address = in6_addr()
+            guard parts.count <= 2, inet_pton(AF_INET6, String(parts[0]), &address) == 1 else { return nil }
+            if parts.count == 2 {
+                let zone = parts[1]
+                guard !zone.isEmpty, zone.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-._~".contains($0)) }) else { return nil }
+            }
+        } else if name.contains("%") || name.contains("\\") {
             return nil
         }
         return name.lowercased()
