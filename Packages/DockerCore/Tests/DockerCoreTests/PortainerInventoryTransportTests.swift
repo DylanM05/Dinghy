@@ -1,5 +1,6 @@
 @testable import DockerCore
 import Foundation
+import os
 import Testing
 
 private final class InventoryStubProtocol: URLProtocol, @unchecked Sendable {
@@ -36,8 +37,57 @@ private final class InventoryStubProtocol: URLProtocol, @unchecked Sendable {
     var withBody = URLRequest(url: address.url)
     withBody.httpBody = Data([1])
     await #expect(throws: PortainerInventoryTransportError.invalidRequest) { try await transport.data(for: withBody) }
+    var withStream = URLRequest(url: address.url)
+    withStream.httpBodyStream = InputStream(data: Data([1]))
+    await #expect(throws: PortainerInventoryTransportError.invalidRequest) { try await transport.data(for: withStream) }
     transport.invalidate()
     await #expect(throws: CancellationError.self) { try await client.discoverEnvironments() }
+}
+
+private final class BlockingInventoryProtocol: URLProtocol, @unchecked Sendable {
+    private static let state = OSAllocatedUnfairLock<AsyncStream<Void>.Continuation?>(initialState: nil)
+    private let stopped = OSAllocatedUnfairLock(initialState: false)
+
+    static func reset() -> AsyncStream<Void> {
+        AsyncStream { continuation in
+            state.withLock { $0 = continuation }
+        }
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        Self.state.withLock { continuation in
+            continuation?.yield()
+            continuation?.finish()
+            continuation = nil
+        }
+    }
+    override func stopLoading() {
+        let shouldFail = stopped.withLock { flag in
+            defer { flag = true }
+            return !flag
+        }
+        if shouldFail {
+            client?.urlProtocol(self, didFailWithError: URLError(.cancelled))
+        }
+    }
+}
+
+@Test func inventoryTransportInvalidationNormalizesInFlightError() async throws {
+    let started = BlockingInventoryProtocol.reset()
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [BlockingInventoryProtocol.self]
+    let address = ServerAddress("https://example.com")!
+    let transport = PortainerInventoryTransport(address: address, configuration: config)
+    let task = Task {
+        try await transport.data(for: URLRequest(url: address.url))
+    }
+    for await _ in started { break }
+    transport.invalidate()
+    await #expect(throws: CancellationError.self) {
+        try await task.value
+    }
 }
 
 @Test func inventoryTransportRefusesEveryRedirect() {

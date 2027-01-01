@@ -7,7 +7,7 @@ let transport = PortainerInventoryTransport(address: address)
 let client = PortainerInventoryClient(http: transport.data(for:), address: address)
 ```
 
-It accepts only bodyless GET requests over HTTPS to the configured server's origin (scheme, host and effective port). A proxy path in the address remains available to the inventory client. The session uses isolated configuration without cookies, credential storage or response caching, and relies on system TLS trust. It refuses every redirect, including same-origin redirects, so the inventory client can report the original 3xx response.
+It accepts only bodyless GET requests over HTTPS to the configured server's origin, matching scheme, host, and effective port. A proxy path in the address remains available to the inventory client. The session uses isolated configuration without cookies, credential storage, or response caching, and relies on system TLS trust. It refuses every redirect, including same-origin redirects, so the inventory client can report the original 3xx response.
 
 The caller supplies authentication. Call `invalidate()` when switching servers or credentials. It cancels outstanding requests and rejects new ones. The session closes when the transport is released.
 

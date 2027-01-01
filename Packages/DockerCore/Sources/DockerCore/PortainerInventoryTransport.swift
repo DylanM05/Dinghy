@@ -31,7 +31,12 @@ public final class PortainerInventoryTransport: Sendable {
               RedirectPolicy.allows(original: address.url, destination: request.url, invalidated: false) else {
             throw PortainerInventoryTransportError.invalidRequest
         }
-        let result = try await session.data(for: request)
+        let result: (Data, URLResponse)
+        do {
+            result = try await session.data(for: request)
+        } catch where delegate.isInvalidated {
+            throw CancellationError()
+        }
         guard !delegate.isInvalidated else { throw CancellationError() }
         return result
     }
