@@ -45,7 +45,7 @@ struct WelcomeView: View {
 private struct DemoDashboardView: View {
     @State private var query = ""
 
-    private let containers: [ContainerSummary] = [
+    private static let containers: [ContainerSummary] = [
         .init(id: "demo-jellyfin", name: "jellyfin", image: "jellyfin/jellyfin:10.10.3", state: .running, health: .healthy, stackName: "media-stack"),
         .init(id: "demo-bazarr", name: "bazarr", image: "lscr.io/linuxserver/bazarr:latest", state: .exited, stackName: "media-stack"),
         .init(id: "demo-grafana", name: "grafana", image: "grafana/grafana:11.3", state: .running, health: .healthy, stackName: "monitoring"),
@@ -55,23 +55,25 @@ private struct DemoDashboardView: View {
     ]
 
     var body: some View {
-        let results = ContainerInventory.search(containers, query: query)
+        let results = ContainerInventory.search(Self.containers, query: query)
         List {
-            Section {
-                ForEach(results) { container in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(container.name).font(.headline)
-                        Text(container.image).font(.subheadline).foregroundStyle(.secondary)
-                        Text("\(container.state.displayName) · Health: \(container.health == .none ? "Not available" : container.health.rawValue.capitalized)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+            if !results.isEmpty {
+                Section {
+                    ForEach(results) { container in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(container.name).font(.headline)
+                            Text(container.image).font(.subheadline).foregroundStyle(.secondary)
+                            Text("\(container.state.displayName) · Health: \(container.health == .none ? "Not available" : container.health.rawValue.capitalized)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
-                    .accessibilityElement(children: .combine)
+                } header: {
+                    Text("Sample containers")
+                } footer: {
+                    Text("Demo data is read-only and works offline.")
                 }
-            } header: {
-                Text("Sample containers")
-            } footer: {
-                Text("Demo data is read-only and works offline.")
             }
         }
         .overlay {

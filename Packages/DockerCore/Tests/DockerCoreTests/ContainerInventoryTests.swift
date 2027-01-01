@@ -54,7 +54,7 @@ func malformedInventoryFails(_ fixture: String) {
 
 @Test func searchesContainerNameImageAndStack() {
     let containers = [
-        ContainerSummary(id: "1", name: "Jellyfin", image: "jellyfin/server:latest", state: .running, stackName: "Media-Stack"),
+        ContainerSummary(id: "1", name: "Jellyfin", image: "example/server:latest", state: .running, stackName: "Media-Stack"),
         ContainerSummary(id: "2", name: "grafana", image: "grafana/grafana:11", state: .running),
         ContainerSummary(id: "3", name: "bazarr", image: "linuxserver/bazarr", state: .exited, stackName: "Media-Stack")
     ]
