@@ -51,3 +51,16 @@ func malformedInventoryFails(_ fixture: String) {
         try ContainerInventory.decode(from: Data(fixture.utf8))
     }
 }
+
+@Test func searchesContainerNameImageAndStack() {
+    let containers = [
+        ContainerSummary(id: "1", name: "Jellyfin", image: "jellyfin/server:latest", state: .running, stackName: "Media-Stack"),
+        ContainerSummary(id: "2", name: "grafana", image: "grafana/grafana:11", state: .running),
+        ContainerSummary(id: "3", name: "bazarr", image: "linuxserver/bazarr", state: .exited, stackName: "Media-Stack")
+    ]
+    #expect(ContainerInventory.search(containers, query: "") == containers)
+    #expect(ContainerInventory.search(containers, query: "JELLY").map(\.id) == ["1"])
+    #expect(ContainerInventory.search(containers, query: "SERVER").map(\.id) == ["1", "3"])
+    #expect(ContainerInventory.search(containers, query: "MEDIA").map(\.id) == ["1", "3"])
+    #expect(ContainerInventory.search(containers, query: "missing").isEmpty)
+}
