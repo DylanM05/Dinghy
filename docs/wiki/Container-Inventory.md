@@ -7,3 +7,5 @@ The decoder preserves labels, derives Compose stack and service names, maps stat
 `ContainerInventory.search(_:query:)` filters supplied containers by name, image, or Compose stack name using case-insensitive matching. An empty query returns the supplied inventory. Search is local and makes no network requests.
 
 The welcome screen links to a read-only demo dashboard with sample containers. It supports the same search and displays container state and health without connecting to a server.
+
+![Demo dashboard with six sample containers](demo-dashboard.png)
