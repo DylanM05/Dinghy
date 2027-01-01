@@ -16,13 +16,12 @@ public struct PortainerInventoryClient: Sendable {
     }
 
     public func containers(in environment: PortainerEnvironment) async throws -> [ContainerSummary] {
-        let path = address.url
+        let url = address.url
             .appendingPathComponent("api/endpoints")
             .appendingPathComponent(environment.id)
             .appendingPathComponent("docker/containers/json")
-        var components = URLComponents(url: path, resolvingAgainstBaseURL: false)!
-        components.queryItems = [URLQueryItem(name: "all", value: "1")]
-        return try ContainerInventory.decode(from: await fetch(components.url!))
+            .appending(queryItems: [URLQueryItem(name: "all", value: "1")])
+        return try ContainerInventory.decode(from: await fetch(url))
     }
 
     private func fetch(_ url: URL) async throws -> Data {
