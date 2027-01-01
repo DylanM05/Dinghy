@@ -10,9 +10,8 @@ public enum ServerBackendType: String, Codable, CaseIterable, Hashable, Sendable
 
     public var defaultAuthMethod: AuthMethod {
         switch self {
-        case .portainer: .apiKey
+        case .portainer, .dockhand: .apiKey
         case .dockge: .usernamePassword
-        case .dockhand: .apiKey
         case .komodo: .komodoKeySecret
         case .directDocker, .demo: .none
         }

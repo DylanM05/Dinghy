@@ -12,11 +12,9 @@ import Testing
 ]) func backendPersistenceAndDefaultAuthentication(
     _ backend: ServerBackendType, _ rawValue: String, _ authentication: AuthMethod
 ) throws {
-    #expect(backend.rawValue == rawValue)
-    #expect(backend.id == rawValue)
     #expect(backend.defaultAuthMethod == authentication)
-    #expect(try JSONEncoder().encode(backend) == JSONEncoder().encode(rawValue))
-    #expect(try JSONDecoder().decode(ServerBackendType.self, from: JSONEncoder().encode(rawValue)) == backend)
+    #expect(backend.id == rawValue)
+    try checkStoredValue(backend, rawValue)
 }
 
 @Test(arguments: [
@@ -26,13 +24,17 @@ import Testing
     (.komodoKeySecret, "komodoKeySecret"),
     (.customHeaders, "customHeaders")
 ]) func authenticationPersistence(_ method: AuthMethod, _ rawValue: String) throws {
-    #expect(method.rawValue == rawValue)
     #expect(method.id == rawValue)
-    #expect(try JSONEncoder().encode(method) == JSONEncoder().encode(rawValue))
-    #expect(try JSONDecoder().decode(AuthMethod.self, from: JSONEncoder().encode(rawValue)) == method)
+    try checkStoredValue(method, rawValue)
 }
 
 @Test func configurableBackendsExcludeDemo() {
     #expect(ServerBackendType.configurableCases == [.portainer, .dockge, .dockhand, .komodo, .directDocker])
     #expect(Set(ServerBackendType.allCases).subtracting(ServerBackendType.configurableCases) == [.demo])
+}
+
+private func checkStoredValue<T: Codable & Equatable>(_ value: T, _ rawValue: String) throws {
+    let stored = try JSONEncoder().encode(rawValue)
+    #expect(try JSONDecoder().decode(T.self, from: stored) == value)
+    #expect(try JSONEncoder().encode(value) == stored)
 }
