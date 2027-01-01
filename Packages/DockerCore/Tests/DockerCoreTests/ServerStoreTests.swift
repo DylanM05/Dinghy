@@ -467,3 +467,48 @@ private struct StoreFixture {
     let permissions = try #require(attributes[.posixPermissions] as? NSNumber)
     #expect((permissions.intValue & 0o777) == 0o600)
 }
+
+@Test func corruptStoredServersNeverMutateDefaultsOrKeychain() throws {
+    for invalidValue: Any in [Data("not-json".utf8), "unexpected string"] {
+        let fixture = try StoreFixture()
+        defer { fixture.cleanup() }
+        let saved = try fixture.store.saveServer(
+            ServerProfile(name: "Live", backendType: .portainer, baseURL: "https://example.com"),
+            credentials: ServerCredentials(apiKey: "synthetic-key")
+        )
+        fixture.store.saveActiveServerId(saved.id)
+        let originalCredentials = fixture.keychain.rawEntry(for: saved.id)
+        fixture.defaults.set(invalidValue, forKey: "dinghy.servers.v1")
+        fixture.keychain.resetCounts()
+
+        #expect(fixture.store.loadServers().isEmpty)
+        #expect(!fixture.store.isConnectionCurrent(saved))
+        #expect(throws: (any Error).self) { try fixture.store.saveServer(saved, credentials: ServerCredentials(apiKey: "replacement")) }
+        #expect(throws: (any Error).self) { try fixture.store.deleteServer(id: saved.id) }
+        #expect(throws: (any Error).self) { try fixture.store.loadCredentials(for: saved.id) }
+        #expect(throws: (any Error).self) { try fixture.store.loadCredentials(for: saved) }
+        #expect(throws: (any Error).self) { try fixture.store.saveCredentials(ServerCredentials(apiKey: "replacement"), for: saved.id) }
+        #expect(throws: (any Error).self) { try fixture.store.persistJWT("token", for: saved) }
+
+        #expect((fixture.defaults.object(forKey: "dinghy.servers.v1") as? NSObject) == (invalidValue as? NSObject))
+        #expect(fixture.store.loadActiveServerId() == saved.id)
+        #expect(fixture.keychain.rawEntry(for: saved.id) == originalCredentials)
+        #expect(fixture.keychain.counts() == (save: 0, load: 0, delete: 0))
+    }
+}
+
+@Test func demoTransitionInvalidatesConnectionWithNilRevision() throws {
+    let fixture = try StoreFixture()
+    defer { fixture.cleanup() }
+    let live = try fixture.store.saveServer(
+        ServerProfile(name: "Live", backendType: .portainer, baseURL: "https://example.com"),
+        credentials: nil
+    )
+    #expect(live.credentialRevision == nil)
+    var demo = live
+    demo.isDemo = true
+    let savedDemo = try fixture.store.saveServer(demo, credentials: nil)
+    #expect(savedDemo.credentialRevision == nil)
+    #expect(!fixture.store.isConnectionCurrent(live))
+    #expect(fixture.store.isConnectionCurrent(savedDemo))
+}

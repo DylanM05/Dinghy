@@ -9,7 +9,7 @@
 - `dinghy.servers.v1` stores the JSON array of `ServerProfile` values with ISO 8601 date coding.
 - `dinghy.activeServerId.v1` stores the active server UUID string.
 
-`ServerStore` decodes older `dinghy.servers.v1` records that omit `acceptedCertificate`. Secrets never go into `UserDefaults`. When `saveServer` writes both metadata and credentials, it encodes the updated profile array first, mutates the Keychain next, and writes `UserDefaults` last. An encoding or Keychain error leaves `UserDefaults` unchanged.
+`ServerStore` decodes older `dinghy.servers.v1` records that omit `acceptedCertificate`. A missing profiles key is treated as an empty list. Malformed JSON or a value of the wrong type causes throwing profile operations to fail before changing defaults or Keychain; `loadServers` returns an empty list and `isConnectionCurrent` returns `false`. Secrets never go into `UserDefaults`. When `saveServer` writes both metadata and credentials, it encodes the updated profile array first, mutates the Keychain next, and writes `UserDefaults` last. An encoding or Keychain error leaves `UserDefaults` unchanged.
 
 ## Credential revisions
 
@@ -27,7 +27,7 @@ Demo profiles keep `credentialRevision` set to `nil`. Saving or deleting a demo 
 
 ## Active connections and JWT persistence
 
-`isConnectionCurrent` returns `true` only when the stored profile still matches `credentialRevision`, `baseURL`, `backendType`, `authMethod`, `allowInsecureTLS`, and `acceptedCertificate`. Changing the display name leaves the connection current.
+`isConnectionCurrent` returns `true` only when the stored profile still matches `isDemo`, `credentialRevision`, `baseURL`, `backendType`, `authMethod`, `allowInsecureTLS`, and `acceptedCertificate`. Changing the display name leaves the connection current.
 
 `persistJWT` updates `jwtToken` in place without rotating `credentialRevision`. It returns early without writing when the profile is a demo profile, lacks a revision, fails `isConnectionCurrent`, or does not match the revision stored in Keychain.
 

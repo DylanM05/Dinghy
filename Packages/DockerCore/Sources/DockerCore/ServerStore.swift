@@ -5,6 +5,7 @@ import Foundation
 public enum ServerStoreError: Error, Equatable, Sendable {
     case configurationChanged
     case serverNotFound
+    case invalidStoredServers
 }
 
 /// Persists server profiles in `UserDefaults` and keeps secrets in the Keychain behind rotating revisions.
@@ -38,7 +39,7 @@ public final class ServerStore: @unchecked Sendable {
     public func loadServers() -> [ServerProfile] {
         lock.lock()
         defer { lock.unlock() }
-        return decode([ServerProfile].self, forKey: Keys.servers) ?? []
+        return (try? loadStoredServers()) ?? []
     }
 
     /// Saves a server profile and optionally rotates its Keychain credentials.
@@ -48,7 +49,7 @@ public final class ServerStore: @unchecked Sendable {
     @discardableResult
     public func saveServer(_ profile: ServerProfile, credentials: ServerCredentials?) throws -> ServerProfile {
         try withCredentialLock {
-            let servers = decode([ServerProfile].self, forKey: Keys.servers) ?? []
+            let servers = try loadStoredServers()
             return try unlockedSaveServer(profile, credentials: credentials, servers: servers)
         }
     }
@@ -56,7 +57,7 @@ public final class ServerStore: @unchecked Sendable {
     /// Deletes a server profile, removes non-demo Keychain credentials, and clears the active server ID if it matches.
     public func deleteServer(id: UUID) throws {
         try withCredentialLock {
-            var servers = decode([ServerProfile].self, forKey: Keys.servers) ?? []
+            var servers = try loadStoredServers()
             let existing = servers.first(where: { $0.id == id })
             servers.removeAll { $0.id == id }
             let data = try encoder.encode(servers)
@@ -73,7 +74,7 @@ public final class ServerStore: @unchecked Sendable {
     /// Loads credentials for the stored profile matching `serverId`, or `nil` if no profile exists.
     public func loadCredentials(for serverId: UUID) throws -> ServerCredentials? {
         try withCredentialLock {
-            let servers = decode([ServerProfile].self, forKey: Keys.servers) ?? []
+            let servers = try loadStoredServers()
             guard let server = servers.first(where: { $0.id == serverId }) else { return nil }
             return try unlockedLoadCredentials(for: server, in: servers)
         }
@@ -82,7 +83,7 @@ public final class ServerStore: @unchecked Sendable {
     /// Loads credentials only if `server` matches the stored profile and its credential revision.
     public func loadCredentials(for server: ServerProfile) throws -> ServerCredentials? {
         try withCredentialLock {
-            let servers = decode([ServerProfile].self, forKey: Keys.servers) ?? []
+            let servers = try loadStoredServers()
             return try unlockedLoadCredentials(for: server, in: servers)
         }
     }
@@ -91,7 +92,7 @@ public final class ServerStore: @unchecked Sendable {
     @discardableResult
     public func saveCredentials(_ credentials: ServerCredentials, for serverId: UUID) throws -> ServerProfile {
         try withCredentialLock {
-            let servers = decode([ServerProfile].self, forKey: Keys.servers) ?? []
+            let servers = try loadStoredServers()
             guard let profile = servers.first(where: { $0.id == serverId }) else {
                 throw ServerStoreError.serverNotFound
             }
@@ -102,8 +103,8 @@ public final class ServerStore: @unchecked Sendable {
     /// Updates the stored JWT for `profile` without rotating `credentialRevision` if the connection is still current.
     public func persistJWT(_ token: String, for profile: ServerProfile) throws {
         try withCredentialLock {
+            let servers = try loadStoredServers()
             guard !profile.isDemo, let revision = profile.credentialRevision else { return }
-            let servers = decode([ServerProfile].self, forKey: Keys.servers) ?? []
             guard unlockedIsConnectionCurrent(profile, in: servers) else { return }
             guard var current = try keychain.load(for: profile.id),
                   current.revision == revision else { return }
@@ -116,7 +117,7 @@ public final class ServerStore: @unchecked Sendable {
     public func isConnectionCurrent(_ profile: ServerProfile) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        let servers = decode([ServerProfile].self, forKey: Keys.servers) ?? []
+        let servers = (try? loadStoredServers()) ?? []
         return unlockedIsConnectionCurrent(profile, in: servers)
     }
 
@@ -223,7 +224,8 @@ public final class ServerStore: @unchecked Sendable {
         in servers: [ServerProfile]
     ) -> Bool {
         guard let saved = servers.first(where: { $0.id == profile.id }) else { return false }
-        return saved.credentialRevision == profile.credentialRevision
+        return saved.isDemo == profile.isDemo
+            && saved.credentialRevision == profile.credentialRevision
             && saved.baseURL == profile.baseURL
             && saved.backendType == profile.backendType
             && saved.authMethod == profile.authMethod
@@ -231,8 +233,9 @@ public final class ServerStore: @unchecked Sendable {
             && saved.acceptedCertificate == profile.acceptedCertificate
     }
 
-    private func decode<T: Decodable>(_ type: T.Type, forKey key: String) -> T? {
-        guard let data = defaults.data(forKey: key) else { return nil }
-        return try? decoder.decode(type, from: data)
+    private func loadStoredServers() throws -> [ServerProfile] {
+        guard let value = defaults.object(forKey: Keys.servers) else { return [] }
+        guard let data = value as? Data else { throw ServerStoreError.invalidStoredServers }
+        return try decoder.decode([ServerProfile].self, from: data)
     }
 }
