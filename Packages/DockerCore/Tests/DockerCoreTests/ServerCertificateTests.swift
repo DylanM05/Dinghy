@@ -21,7 +21,7 @@ import Testing
 }
 
 @Test(arguments: ["", "[host]", "example.com:443", "[garbage:garbage]", "example\0.test",
-                  "::1%", "::1%en0%en1", "host%00"])
+                  "::1%", "::1%\u{0301}", "::1%\u{FE0F}", "::1%en0%en1", "host%00"])
 func rejectsMalformedCertificateHosts(_ host: String) throws {
     try checkInvalidPin(host: host)
 }

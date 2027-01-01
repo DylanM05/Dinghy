@@ -53,6 +53,7 @@ public struct ServerCertificate: Codable, Hashable, Sendable {
             return host.lowercased()
         }
 
+        guard host.utf8.allSatisfy({ $0 < 128 }) else { return nil }
         let literal = host.hasPrefix("[") && host.hasSuffix("]") ? host.dropFirst().dropLast() : host[...]
         let parts = literal.split(separator: "%", maxSplits: 1, omittingEmptySubsequences: false)
         var address = in6_addr()
