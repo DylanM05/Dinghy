@@ -8,14 +8,12 @@ public struct ServerCertificate: Codable, Hashable, Sendable {
     public let sha256: String
 
     public init?(host: String, port: Int, sha256: String) {
-        let normalizedHost = Self.normalized(host)
-        let fingerprint = sha256.lowercased()
-        guard let normalizedHost, (1...65535).contains(port),
-              fingerprint.utf8.count == 64,
-              fingerprint.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
+        guard let normalizedHost = Self.normalized(host), (1...65535).contains(port),
+              sha256.utf8.count == 64,
+              sha256.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
         self.host = normalizedHost
         self.port = port
-        self.sha256 = fingerprint
+        self.sha256 = sha256.lowercased()
     }
 
     private enum CodingKeys: String, CodingKey { case host, port, sha256 }
@@ -35,9 +33,12 @@ public struct ServerCertificate: Codable, Hashable, Sendable {
     }
 
     public var displayFingerprint: String {
-        stride(from: 0, to: sha256.count, by: 2)
-            .map { sha256.dropFirst($0).prefix(2).uppercased() }
-            .joined(separator: ":")
+        var result = ""
+        for (index, digit) in sha256.uppercased().enumerated() {
+            if index > 0 && index.isMultiple(of: 2) { result.append(":") }
+            result.append(digit)
+        }
+        return result
     }
 
     /// Compare with the TLS challenge endpoint, including its effective port.
@@ -46,25 +47,23 @@ public struct ServerCertificate: Codable, Hashable, Sendable {
     }
 
     private static func normalized(_ host: String) -> String? {
-        var name = host[...]
-        if name.hasPrefix("["), name.hasSuffix("]"), name.contains(":") {
-            name = name.dropFirst().dropLast()
+        guard !host.isEmpty, host.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        if !host.contains(":") {
+            guard !host.contains(where: { $0.isWhitespace || "[]/?#@%\\".contains($0) }) else { return nil }
+            return host.lowercased()
         }
-        guard !name.isEmpty, !name.contains(where: { $0.isWhitespace || "[]/?#@".contains($0) }) else {
-            return nil
+
+        let literal = host.hasPrefix("[") && host.hasSuffix("]") ? host.dropFirst().dropLast() : host[...]
+        let parts = literal.split(separator: "%", maxSplits: 1, omittingEmptySubsequences: false)
+        var address = in6_addr()
+        guard inet_pton(AF_INET6, String(parts[0]), &address) == 1 else { return nil }
+        if parts.count == 2 && !validZone(parts[1]) { return nil }
+        return literal.lowercased()
+    }
+
+    private static func validZone(_ zone: Substring) -> Bool {
+        !zone.isEmpty && zone.allSatisfy {
+            $0.isASCII && ($0.isLetter || $0.isNumber || "-._~".contains($0))
         }
-        guard host.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
-        if name.contains(":") {
-            let parts = name.split(separator: "%", omittingEmptySubsequences: false)
-            var address = in6_addr()
-            guard parts.count <= 2, inet_pton(AF_INET6, String(parts[0]), &address) == 1 else { return nil }
-            if parts.count == 2 {
-                let zone = parts[1]
-                guard !zone.isEmpty, zone.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-._~".contains($0)) }) else { return nil }
-            }
-        } else if name.contains("%") || name.contains("\\") {
-            return nil
-        }
-        return name.lowercased()
     }
 }
