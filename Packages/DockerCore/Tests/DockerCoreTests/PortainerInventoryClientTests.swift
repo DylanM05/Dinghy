@@ -64,7 +64,7 @@ import Testing
 @Test func portainerHTTPClientValidatesResponses() async throws {
     let address = ServerAddress("https://example.com/proxy/")!
     let body = Data(#"[{"Id":1,"Name":"Local","Type":1,"Status":1}]"#.utf8)
-    for status in [200, 204, 299, 301, 302, 399, 401, 403, 404, 500] {
+    for status in [200, 299, 300, 301, 302, 399, 401, 403, 404, 500] {
         let client = PortainerInventoryClient(http: { request in
             #expect(request.httpMethod == "GET")
             #expect(request.url?.absoluteString == "https://example.com/proxy/api/endpoints")
@@ -88,6 +88,16 @@ import Testing
             }
         }
     }
+}
+
+@Test func portainerNoContentIsNotAnEmptyInventory() async throws {
+    let address = try #require(ServerAddress("https://example.com"))
+    let client = PortainerInventoryClient(http: { request in
+        let url = try #require(request.url)
+        let response = try #require(HTTPURLResponse(url: url, statusCode: 204, httpVersion: nil, headerFields: nil))
+        return (Data(), response)
+    }, address: address)
+    await #expect(throws: DecodingError.self) { try await client.discoverEnvironments() }
 }
 
 @Test func portainerHTTPClientPropagatesTransportAndCancellation() async throws {
