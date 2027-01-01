@@ -7,14 +7,18 @@ public struct ServerAddress: Equatable, Sendable {
 
     public init?(_ input: String) {
         let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let parts = URLComponents(string: value, encodingInvalidCharacters: false),
+        guard let parts = URLComponents(string: value),
               let scheme = parts.scheme?.lowercased(), scheme == "https" || scheme == "http",
               parts.user == nil, parts.password == nil, parts.query == nil, parts.fragment == nil,
-              let host = parts.percentEncodedHost, Self.validHost(host),
+              let host = parts.encodedHost, Self.validHost(host),
               let url = parts.url else { return nil }
 
+        // Allow Foundation to encode international hostnames, but never repair a proxy path.
+        let path = value.dropFirst(scheme.count + 3).drop { $0 != "/" }
+        guard path == parts.percentEncodedPath else { return nil }
+
         // Foundation can report a missing port for both an empty and an overflowing port.
-        let authority = value.dropFirst(scheme.count + 3).prefix { $0 != "/" }
+        let authority = url.absoluteString.dropFirst(scheme.count + 3).prefix { $0 != "/" }
         if authority != host {
             guard authority.hasPrefix(host + ":"), let port = parts.port,
                   (1...65535).contains(port) else { return nil }
@@ -24,8 +28,15 @@ public struct ServerAddress: Equatable, Sendable {
 
     private static func validHost(_ host: String) -> Bool {
         if host.hasPrefix("["), host.hasSuffix("]") {
+            let literal = host.dropFirst().dropLast()
+            let pieces = literal.components(separatedBy: "%25")
+            guard pieces.count <= 2, let ip = pieces.first, !ip.contains("%") else { return false }
+            if pieces.count == 2 {
+                let zone = pieces[1]
+                guard !zone.isEmpty, zone.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || "-._~".contains($0)) }) else { return false }
+            }
             var address = in6_addr()
-            return inet_pton(AF_INET6, String(host.dropFirst().dropLast()), &address) == 1
+            return inet_pton(AF_INET6, ip, &address) == 1
         }
         if host.allSatisfy({ $0.isNumber || $0 == "." }) {
             var address = in_addr()
