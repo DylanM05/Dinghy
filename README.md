@@ -5,12 +5,18 @@
   </picture>
 </h1>
 
-Dinghy is an iPhone app for managing Docker containers on your own servers. It connects directly over your network or VPN. You don't need a Dinghy account.
+Dinghy is an iPhone app for managing Docker containers on your own servers. It’s designed to connect directly over your network or VPN. You don't need a Dinghy account.
 
 > [!NOTE]
 > Dinghy is in **early development**.
 
-See the [wiki](docs/wiki/Home.md) to check whether your iPhone can reach your server, or follow [open pull requests](https://github.com/DylanM05/Dinghy/pulls) to see what's in progress.
+See the [wiki](docs/wiki/Home.md) for a first look at the app, or follow [open pull requests](https://github.com/DylanM05/Dinghy/pulls) to see what's in progress.
+
+## Run locally
+
+Open `Dinghy.xcodeproj` in Xcode, select an iPhone simulator and press **⌘R**. The welcome screen shows the version and build number. Server connections are still in development.
+
+See [Build and run](docs/development.md#build-and-run) for requirements and test commands.
 
 ## Contributing
 
