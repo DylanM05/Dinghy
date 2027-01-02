@@ -51,7 +51,12 @@ private struct DemoDashboardView: View {
     @State private var query = ""
 
     private static let containers: [ContainerSummary] = [
-        .init(id: "demo-jellyfin", name: "jellyfin", image: "jellyfin/jellyfin:10.10.3", state: .running, health: .healthy, stackName: "media-stack"),
+        .init(
+            id: "demo-jellyfin", name: "jellyfin", image: "jellyfin/jellyfin:10.10.3",
+            state: .running, health: .healthy, stackName: "media-stack", serviceName: "jellyfin",
+            ports: [.init(hostPort: 8096, containerPort: 8096)],
+            createdAt: Date(timeIntervalSince1970: 1_700_000_000)
+        ),
         .init(id: "demo-bazarr", name: "bazarr", image: "lscr.io/linuxserver/bazarr:latest", state: .exited, statusText: "Exited (1) 5 minutes ago", stackName: "media-stack"),
         .init(id: "demo-grafana", name: "grafana", image: "grafana/grafana:11.3", state: .running, health: .healthy, stackName: "monitoring"),
         .init(id: "demo-uptime", name: "uptime-kuma", image: "louislam/uptime-kuma:1", state: .running, health: .unhealthy, stackName: "monitoring"),
@@ -110,22 +115,26 @@ private struct ContainerRow: View {
     let container: ContainerSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(container.name).font(.headline)
-            Text(container.image).font(.subheadline).foregroundStyle(.secondary)
-            if let reason = container.faultReason {
-                Label {
-                    Text("Fault: \(reason)")
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        NavigationLink {
+            ContainerDetailView(container: container)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(container.name).font(.headline)
+                Text(container.image).font(.subheadline).foregroundStyle(.secondary)
+                if let reason = container.faultReason {
+                    Label {
+                        Text("Fault: \(reason)")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                    }
+                    .font(.caption)
                 }
-                .font(.caption)
+                Text("\(container.state.displayName) · Health: \(container.health == .none ? "Not available" : container.health.rawValue.capitalized)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-            Text("\(container.state.displayName) · Health: \(container.health == .none ? "Not available" : container.health.rawValue.capitalized)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
         }
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -188,6 +197,7 @@ private struct PortainerConnectionView: View {
 private struct PortainerDashboardView: View {
     @State private var state: PortainerDashboardState
     @State private var requestID = 0
+    @State private var completedRequestID: Int?
     @State private var discover = true
     @State private var query = ""
 
@@ -252,8 +262,10 @@ private struct PortainerDashboardView: View {
                 Button("Refresh", systemImage: "arrow.clockwise") { refresh() }
             }
         }
-        .task(id: requestID) {
+        .task(id: requestID) { [requestID] in
+            guard completedRequestID != requestID else { return }
             await state.load(discover: discover)
+            if !Task.isCancelled { completedRequestID = requestID }
         }
     }
 }

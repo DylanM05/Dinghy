@@ -9,12 +9,14 @@
 /* Begin PBXBuildFile section */
 		0D303EEC3725077BE2A2E338 /* DinghyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13CDFEC9CF2C33B11A6C644A /* DinghyApp.swift */; };
 		2527ECF271300348705521DE /* DockerCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9896E6B49685EBA212F983ED /* DockerCore */; };
+		50F5EAD26542641A9749E178 /* ContainerDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52D19DF9F154B0AE9A8C25A6 /* ContainerDetailView.swift */; };
 		707B985E77DF7D67498CE7CF /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CE01F7604BA5713DCEE935E8 /* Assets.xcassets */; };
 		7FAB2BACF112E54F218DBCC6 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76A1B3458204B8CC24FDF443 /* WelcomeView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		13CDFEC9CF2C33B11A6C644A /* DinghyApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DinghyApp.swift; sourceTree = "<group>"; };
+		52D19DF9F154B0AE9A8C25A6 /* ContainerDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContainerDetailView.swift; sourceTree = "<group>"; };
 		76A1B3458204B8CC24FDF443 /* WelcomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeView.swift; sourceTree = "<group>"; };
 		CE01F7604BA5713DCEE935E8 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		CF01AE91697812DF2D399AE3 /* DockerCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = DockerCore; path = Packages/DockerCore; sourceTree = SOURCE_ROOT; };
@@ -37,6 +39,7 @@
 			isa = PBXGroup;
 			children = (
 				CE01F7604BA5713DCEE935E8 /* Assets.xcassets */,
+				52D19DF9F154B0AE9A8C25A6 /* ContainerDetailView.swift */,
 				13CDFEC9CF2C33B11A6C644A /* DinghyApp.swift */,
 				76A1B3458204B8CC24FDF443 /* WelcomeView.swift */,
 			);
@@ -140,6 +143,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				50F5EAD26542641A9749E178 /* ContainerDetailView.swift in Sources */,
 				0D303EEC3725077BE2A2E338 /* DinghyApp.swift in Sources */,
 				7FAB2BACF112E54F218DBCC6 /* WelcomeView.swift in Sources */,
 			);

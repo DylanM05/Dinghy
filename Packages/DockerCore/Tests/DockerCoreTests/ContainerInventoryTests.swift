@@ -95,3 +95,26 @@ func classifiesFaults(state: ContainerState, health: ContainerHealth, status: St
     #expect(container.isFault)
     #expect(container.faultReason == "Exited with code 137")
 }
+
+@Test func detailMetadataSurvivesInventoryAndSearch() throws {
+    let data = Data(#"""
+    [{"Id":"container-123","Names":["/media"],"Image":"example/media:1","State":"exited",
+      "Status":"Exited (42) private diagnostic text","Created":1700000000,
+      "Labels":{"com.docker.compose.project":"home","com.docker.compose.service":"media","secret":"hidden"},
+      "Ports":[{"PrivatePort":8096,"PublicPort":18096,"Type":"tcp"},{"PrivatePort":1900,"Type":"udp"}]}]
+    """#.utf8)
+    let decoded = try #require(ContainerInventory.decode(from: data).first)
+    let result = try #require(ContainerInventory.search([decoded], query: "home").first)
+    #expect(result.id == "container-123" && result.name == "media" && result.image == "example/media:1")
+    #expect(result.state == .exited && result.health == .none && result.faultReason == "Exited with code 42")
+    #expect(result.stackName == "home" && result.serviceName == "media")
+    #expect(result.createdAt == Date(timeIntervalSince1970: 1700000000))
+    #expect(result.ports.map(\.formatted) == ["18096→8096/tcp", "1900/udp"])
+}
+
+@Test func detailMetadataCanBeAbsentForStandaloneContainer() throws {
+    let data = Data(#"[{"Id":"standalone","State":"running"}]"#.utf8)
+    let container = try #require(ContainerInventory.decode(from: data).first)
+    #expect(container.stackName == nil && container.serviceName == nil)
+    #expect(container.createdAt == nil && container.ports.isEmpty && container.faultReason == nil)
+}
