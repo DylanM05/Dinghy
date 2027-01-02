@@ -1,5 +1,5 @@
 # Local log filtering
 
-`LogFilterEngine.filter(_:query:)` filters an existing `ContainerLogLine` snapshot locally. `LogFilterQuery` accepts a text query and an optional stream. Text is trimmed and matched as a case-insensitive literal substring; an empty query matches every line. A stream selection matches that exact stream, including `combined`; `nil` includes all streams. Text and stream conditions both apply when provided.
+Use `LogFilterEngine.filter(_:query:)` to search a recent log snapshot without contacting the server. Set `LogFilterQuery.stream` to `stdout`, `stderr` or `combined` to search only that stream. Leave it unset to search all streams.
 
-The result preserves input order, duplicates, and text unchanged. Filtering operates on the already-redacted snapshot returned by `fetchRecentLogs`; it does not fetch logs or recover redacted content.
+The filter trims spaces and newlines around the query and ignores case. It treats punctuation literally. An empty search returns every line in the selected streams, in the original order, including duplicates. The filter searches only the masked text returned by `fetchRecentLogs`.
