@@ -11,3 +11,5 @@ Open **Explore demo** on the welcome screen to search sample containers offline.
 `ContainerSummary.isFault` flags dead or restarting containers, unhealthy running containers, and containers that exited with a nonzero code. For example, `Exited (1)` triggers a warning. A zero, missing, or malformed exit code leaves the warning off. `faultReason` returns the explanation or `nil`.
 
 ![Demo dashboard grouped by Compose project](demo-dashboard.png)
+
+Select a container in the demo or Portainer dashboard, including a search result or standalone container, to view its read-only details. The screen uses the inventory snapshot already loaded: name, state, health, any fault, image, ID, creation date, Compose project and service, and available port mappings. Missing optional metadata is omitted. Opening details does not inspect the container or make another request, and raw labels, status text, and environment variables are not displayed.
