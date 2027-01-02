@@ -59,11 +59,11 @@ private struct DemoDashboardView: View {
         .init(id: "demo-traefik", name: "traefik", image: "traefik:v3.2", state: .running, health: .healthy)
     ]
 
-    private static let groupedInventory = ComposeInventory.group(containers: containers)
+    private static let inventory = DashboardInventory(containers: containers)
 
     var body: some View {
         List {
-            DashboardInventoryRows(containers: Self.containers, grouped: Self.groupedInventory, query: query)
+            DashboardInventoryRows(inventory: Self.inventory, query: query)
             Section { Text("Demo data is read-only and works offline.").font(.footnote).foregroundStyle(.secondary) }
         }
         .searchable(text: $query, prompt: "Search name, image, or stack")
@@ -72,13 +72,12 @@ private struct DemoDashboardView: View {
 }
 
 private struct DashboardInventoryRows: View {
-    let containers: [ContainerSummary]
-    let grouped: (projects: [ComposeProject], standalone: [ContainerSummary])
+    let inventory: DashboardInventory
     let query: String
 
     var body: some View {
         if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let results = ContainerInventory.search(containers, query: query)
+            let results = ContainerInventory.search(inventory.containers, query: query)
             if results.isEmpty {
                 ContentUnavailableView.search(text: query)
             } else {
@@ -87,7 +86,7 @@ private struct DashboardInventoryRows: View {
                 }
             }
         } else {
-            ForEach(grouped.projects) { project in
+            ForEach(inventory.projects) { project in
                 Section {
                     ForEach(project.containers) { container in ContainerRow(container: container) }
                 } header: {
@@ -98,9 +97,9 @@ private struct DashboardInventoryRows: View {
                     }
                 }
             }
-            if !grouped.standalone.isEmpty {
+            if !inventory.standalone.isEmpty {
                 Section("Standalone") {
-                    ForEach(grouped.standalone) { container in ContainerRow(container: container) }
+                    ForEach(inventory.standalone) { container in ContainerRow(container: container) }
                 }
             }
         }
@@ -235,8 +234,8 @@ private struct PortainerDashboardView: View {
                     }
                     if let containers = state.containers, containers.isEmpty {
                         ContentUnavailableView("No containers", systemImage: "shippingbox", description: Text("This environment has no containers."))
-                    } else if let containers = state.containers, let grouped = state.groupedInventory {
-                        DashboardInventoryRows(containers: containers, grouped: grouped, query: query)
+                    } else if let inventory = state.inventory {
+                        DashboardInventoryRows(inventory: inventory, query: query)
                     }
                 } else {
                     ContentUnavailableView("No supported environments", systemImage: "server.rack", description: Text("Portainer did not return a supported environment."))

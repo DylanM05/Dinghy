@@ -1,13 +1,24 @@
 import Foundation
 import Observation
 
+public struct DashboardInventory: Sendable {
+    public let containers: [ContainerSummary]
+    public let projects: [ComposeProject]
+    public let standalone: [ContainerSummary]
+
+    public init(containers: [ContainerSummary]) {
+        self.containers = containers
+        (projects, standalone) = ComposeInventory.group(containers: containers)
+    }
+}
+
 /// Session-only dashboard selection and inventory. All mutations are isolated to the UI actor.
 @Observable @MainActor
 public final class PortainerDashboardState {
     public private(set) var discovery: PortainerEnvironmentDiscovery?
     public private(set) var selectedEnvironment: PortainerEnvironment?
-    public private(set) var containers: [ContainerSummary]?
-    public private(set) var groupedInventory: (projects: [ComposeProject], standalone: [ContainerSummary])?
+    public private(set) var inventory: DashboardInventory?
+    public var containers: [ContainerSummary]? { inventory?.containers }
     public private(set) var lastSuccess: Date?
     public private(set) var errorMessage: String?
     public private(set) var loading = false
@@ -24,8 +35,7 @@ public final class PortainerDashboardState {
               environment.id != selectedEnvironment?.id else { return }
         generation += 1
         selectedEnvironment = environment
-        containers = nil
-        groupedInventory = nil
+        inventory = nil
         lastSuccess = nil
         errorMessage = nil
         loading = true
@@ -47,22 +57,26 @@ public final class PortainerDashboardState {
                 discovery = found
                 let environment = found.environment(preferredID: selectedEnvironment?.id)
                 if environment?.id != selectedEnvironment?.id {
-                    containers = nil
-                    groupedInventory = nil
+                    inventory = nil
                     lastSuccess = nil
                 }
                 selectedEnvironment = environment
             }
             guard let environment = selectedEnvironment else { return }
-            let inventory = try await client.containers(in: environment)
+            let loaded = try await loadInventory(in: environment)
             try Task.checkCancellation()
             guard generation == request else { return }
-            containers = inventory
-            groupedInventory = ComposeInventory.group(containers: inventory)
+            inventory = loaded
             lastSuccess = Date()
         } catch {
             guard generation == request, !Task.isCancelled, !(error is CancellationError) else { return }
             errorMessage = PortainerDashboardErrorMessage.message(for: error)
         }
+    }
+
+    private nonisolated func loadInventory(in environment: PortainerEnvironment) async throws -> DashboardInventory {
+        let containers = try await client.containers(in: environment)
+        try Task.checkCancellation()
+        return DashboardInventory(containers: containers)
     }
 }

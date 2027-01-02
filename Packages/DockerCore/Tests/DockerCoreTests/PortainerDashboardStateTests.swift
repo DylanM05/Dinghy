@@ -115,24 +115,30 @@ private actor DashboardFixture {
 
 @Test @MainActor func groupingTracksRefreshFailureAndSelection() async {
     let fixture = DashboardFixture()
-    await fixture.setInventory(#"[{"Id":"a","Names":["/app"],"State":"running","Labels":{"com.docker.compose.project":"web"}},{"Id":"b","Names":["/db"],"State":"exited","Labels":{"com.docker.compose.project":"web"}},{"Id":"c","Names":["/solo"]}]"#, for: "1")
+    await fixture.setInventory("""
+        [
+          {"Id":"a","Names":["/app"],"State":"running","Labels":{"com.docker.compose.project":"web"}},
+          {"Id":"b","Names":["/db"],"State":"exited","Labels":{"com.docker.compose.project":"web"}},
+          {"Id":"c","Names":["/solo"]}
+        ]
+        """, for: "1")
     let state = dashboard(fixture)
     await state.load()
-    #expect(state.groupedInventory?.projects.first?.status == .partial)
-    #expect(state.groupedInventory?.standalone.map(\.name) == ["solo"])
+    #expect(state.inventory?.projects.first?.status == .partial)
+    #expect(state.inventory?.standalone.map(\.name) == ["solo"])
 
     await fixture.setInventory(#"[{"Id":"a","Names":["/app"],"State":"running","Labels":{"com.docker.compose.project":"new"}}]"#, for: "1")
     await state.load(discover: false)
-    #expect(state.groupedInventory?.projects.map(\.name) == ["new"])
-    #expect(state.groupedInventory?.projects.first?.status == .running)
-    #expect(state.groupedInventory?.standalone.isEmpty == true)
+    #expect(state.inventory?.projects.map(\.name) == ["new"])
+    #expect(state.inventory?.projects.first?.status == .running)
+    #expect(state.inventory?.standalone.isEmpty == true)
     await fixture.setFailure(["1"])
     await state.load(discover: false)
-    #expect(state.groupedInventory?.projects.map(\.name) == ["new"])
+    #expect(state.inventory?.projects.map(\.name) == ["new"])
 
     state.selectEnvironment(id: "2")
-    #expect(state.groupedInventory == nil)
+    #expect(state.inventory == nil)
     await state.load(discover: false)
-    #expect(state.groupedInventory?.projects.isEmpty == true)
-    #expect(state.groupedInventory?.standalone.map(\.name) == ["container-2"])
+    #expect(state.inventory?.projects.isEmpty == true)
+    #expect(state.inventory?.standalone.map(\.name) == ["container-2"])
 }
