@@ -85,3 +85,22 @@ private let lifecycleEnvironment = PortainerEnvironment(id: "42", name: "test", 
         await #expect(throws: ContainerLifecycleError.unknownOutcome) { try await task.value }
     }
 }
+
+@Test func lostRestartResponseDoesNotRetry() async throws {
+    actor LostResponse {
+        private(set) var calls = 0
+
+        func send() throws -> (Data, URLResponse) {
+            calls += 1
+            throw URLError(.timedOut)
+        }
+    }
+    let transport = LostResponse()
+    let client = try PortainerContainerLifecycleClient(address: lifecycleAddress, credentials: lifecycleCredentials) { _ in
+        try await transport.send()
+    }
+    await #expect(throws: ContainerLifecycleError.unknownOutcome) {
+        try await client.performAction(.restart, in: lifecycleEnvironment, containerID: lifecycleID)
+    }
+    #expect(await transport.calls == 1)
+}
