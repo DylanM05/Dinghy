@@ -10,6 +10,12 @@ public struct DashboardInventory: Sendable {
         self.containers = containers
         (projects, standalone) = ComposeInventory.group(containers: containers)
     }
+
+    // Only use for containers returned by ContainerInventory.decode, which sorts by name.
+    init(nameSortedContainers containers: [ContainerSummary]) {
+        self.containers = containers
+        (projects, standalone) = ComposeInventory.group(containers: containers, namesAlreadySorted: true)
+    }
 }
 
 /// Session-only dashboard selection and inventory. All mutations are isolated to the UI actor.
@@ -77,6 +83,6 @@ public final class PortainerDashboardState {
     private nonisolated func loadInventory(in environment: PortainerEnvironment) async throws -> DashboardInventory {
         let containers = try await client.containers(in: environment)
         try Task.checkCancellation()
-        return DashboardInventory(containers: containers)
+        return DashboardInventory(nameSortedContainers: containers)
     }
 }

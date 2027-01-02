@@ -15,6 +15,10 @@ public struct ComposeProject: Identifiable, Hashable, Sendable {
 
 public enum ComposeInventory {
     public static func group(containers: [ContainerSummary]) -> (projects: [ComposeProject], standalone: [ContainerSummary]) {
+        group(containers: containers, namesAlreadySorted: false)
+    }
+
+    static func group(containers: [ContainerSummary], namesAlreadySorted: Bool) -> (projects: [ComposeProject], standalone: [ContainerSummary]) {
         var indices: [String: Int] = [:]
         var groups: [(name: String, members: [ContainerSummary])] = []
         var standalone: [ContainerSummary] = []
@@ -33,7 +37,7 @@ public enum ComposeInventory {
         }
 
         let projects = groups.map { (name, containers) -> ComposeProject in
-            let members = sorted(containers)
+            let members = namesAlreadySorted ? containers : sorted(containers)
             let running = members.lazy.filter { $0.state == .running }.count
             let status: ComposeProjectStatus
             switch running {
@@ -50,7 +54,7 @@ public enum ComposeInventory {
                                   composeFileName: firstFile.map { URL(fileURLWithPath: String($0)).lastPathComponent },
                                   projectPath: label("working_dir"))
         }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        return (projects, sorted(standalone))
+        return (projects, namesAlreadySorted ? standalone : sorted(standalone))
     }
 
     private static func sorted(_ containers: [ContainerSummary]) -> [ContainerSummary] {
