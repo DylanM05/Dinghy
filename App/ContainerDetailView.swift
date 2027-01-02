@@ -48,7 +48,7 @@ struct ContainerDetailView: View {
     private var metrics: some View {
         ActivitySnapshot(title: "Metrics", container: container.name, source: source) { [source, container] in
             switch source {
-            case .demo: return ContainerMetricsSnapshot(stats: DemoActivity.metrics(at: Date()))
+            case .demo: return ContainerMetricsSnapshot(stats: DemoActivity.currentMetrics())
             case .connected(let client, let environment):
                 return ContainerMetricsSnapshot(stats: try await client.fetchStats(in: environment, containerID: container.id))
             }
@@ -84,16 +84,17 @@ struct ContainerDetailView: View {
         }
     }
 
+    private func rate(_ value: Double?) -> String {
+        guard let value, value.isFinite, value >= 0 else { return "Not available" }
+        if value > 0 && value < 1 { return "<1 byte/s" }
+        guard value < Double(Int64.max) else { return "\(value.formatted()) bytes/s" }
+        return "\(ByteCountFormatter.string(fromByteCount: Int64(value), countStyle: .binary))/s"
+    }
+
     private func bytes(_ value: UInt64?) -> String {
         guard let value else { return "Not available" }
         guard let count = Int64(exactly: value) else { return "\(value.formatted()) bytes" }
         return ByteCountFormatter.string(fromByteCount: count, countStyle: .binary)
-    }
-
-    private func rate(_ value: Double?) -> String {
-        guard let value, value.isFinite, value >= 0 else { return "Not available" }
-        guard value < Double(Int64.max) else { return "\(value.formatted()) bytes/s" }
-        return "\(ByteCountFormatter.string(fromByteCount: Int64(value), countStyle: .binary))/s"
     }
 
     private var logs: some View {

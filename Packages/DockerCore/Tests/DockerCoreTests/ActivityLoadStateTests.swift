@@ -1,5 +1,4 @@
-import DockerCore
-import Foundation
+@testable import DockerCore
 import Testing
 
 private actor DelayedActivity {
@@ -47,9 +46,9 @@ private struct TestFailure: Error {}
 
 @Test @MainActor func metricsUseConsecutiveSuccessfulSamples() async {
     let state = ActivityLoadState<ContainerMetricsSnapshot>()
-    let first = DemoActivity.metrics(at: Date(timeIntervalSince1970: 100))
-    let second = DemoActivity.metrics(at: Date(timeIntervalSince1970: 102))
-    let third = DemoActivity.metrics(at: Date(timeIntervalSince1970: 104))
+    let first = DemoActivity.metrics(after: 0)
+    let second = DemoActivity.metrics(after: 2)
+    let third = DemoActivity.metrics(after: 4)
     func combine(_ previous: ContainerMetricsSnapshot?, _ current: ContainerMetricsSnapshot) -> ContainerMetricsSnapshot {
         ContainerMetricsSnapshot(stats: current.stats, previous: previous)
     }
