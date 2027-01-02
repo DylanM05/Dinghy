@@ -64,3 +64,18 @@ private func inspectionEnvironment() throws -> PortainerEnvironment {
     let task = Task { try await cancelled.inspectContainer(in: environment, containerID: "abc") }
     await #expect(throws: CancellationError.self) { try await task.value }
 }
+
+@Test func exitInformationUsesTheInspectedState() async throws {
+    let environment = try inspectionEnvironment()
+    for status in ["running", "paused", "restarting", "created", "removing", "unknown", "exited", "dead"] {
+        let client = PortainerInventoryClient(address: ServerAddress("https://example.com")!) { _ in
+            Data(#"{"Id":"abc","State":{"Status":"\#(status)","ExitCode":137,"OOMKilled":true}}"#.utf8)
+        }
+        let result = try await client.inspectContainer(in: environment, containerID: "abc")
+        if status == "exited" || status == "dead" {
+            #expect(result.exitInformation?.code == 137 && result.exitInformation?.oomKilled == true)
+        } else {
+            #expect(result.exitInformation == nil)
+        }
+    }
+}

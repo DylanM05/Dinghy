@@ -20,6 +20,7 @@ struct ContainerDetailView: View {
                 }
             }
             Section("Activity") {
+                NavigationLink("View runtime details") { runtimeDetails }
                 NavigationLink("View metrics") { metrics }
                 NavigationLink("View recent logs") { RecentLogsView(container: container, source: source) }
             }
@@ -43,6 +44,38 @@ struct ContainerDetailView: View {
         }
         .navigationTitle(container.name)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var runtimeDetails: some View {
+        ActivitySnapshot(title: "Runtime details", container: container.name, source: source) { [source, container] in
+            switch source {
+            case .demo: return DemoActivity.inspection
+            case .connected(let client, let environment):
+                return try await client.inspectContainer(in: environment, containerID: container.id)
+            }
+        } content: { inspection in
+            Section("Configuration") {
+                LabeledContent("Restart policy", value: inspection.restartPolicy)
+                LabeledContent("TTY", value: inspection.isTTY ? "Enabled" : "Disabled")
+                LabeledContent("Memory limit", value: inspection.memoryLimitBytes.map { bytes($0) } ?? "Not set or unavailable")
+                LabeledContent("Networks", value: inspection.networkNames.isEmpty ? "None" : inspection.networkNames.joined(separator: ", "))
+            }
+            Section("Mount destinations") {
+                if inspection.mountDestinations.isEmpty {
+                    Text("None")
+                } else {
+                    ForEach(inspection.mountDestinations.indices, id: \.self) { index in
+                        Text(verbatim: inspection.mountDestinations[index])
+                    }
+                }
+            }
+            if let exit = inspection.exitInformation {
+                Section("Last reported exit") {
+                    if let code = exit.code { LabeledContent("Exit code", value: String(code)) }
+                    if let killed = exit.oomKilled { LabeledContent("Out of memory", value: killed ? "Yes" : "No") }
+                }
+            }
+        }
     }
 
     private var metrics: some View {

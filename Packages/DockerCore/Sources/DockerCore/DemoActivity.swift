@@ -29,6 +29,12 @@ public enum DemoActivity {
         )
     }
 
+    public static let inspection = ContainerInspection(
+        restartPolicy: "unless-stopped", isTTY: false, networkNames: ["media"],
+        mountDestinations: ["/config", "/media"], memoryLimitBytes: 1_073_741_824,
+        exitCode: nil, oomKilled: nil, state: .running
+    )
+
     public static let logs = [
         ContainerLogLine(stream: .stdout, text: "2024-01-01T00:00:00Z Service started"),
         ContainerLogLine(stream: .stderr, text: "2024-01-01T00:01:00Z Slow response from upstream")

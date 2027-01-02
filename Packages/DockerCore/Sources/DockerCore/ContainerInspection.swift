@@ -8,6 +8,12 @@ public struct ContainerInspection: Sendable, Equatable {
     public let memoryLimitBytes: UInt64?
     public let exitCode: Int?
     public let oomKilled: Bool?
+
+    public let state: ContainerState
+    public var exitInformation: (code: Int?, oomKilled: Bool?)? {
+        guard state == .exited || state == .dead, exitCode != nil || oomKilled != nil else { return nil }
+        return (exitCode, oomKilled)
+    }
 }
 
 public enum ContainerInspectionError: Error, Equatable, Sendable {
@@ -47,13 +53,14 @@ public extension PortainerInventoryClient {
             mountDestinations: (raw.Mounts ?? []).compactMap(\.Destination).sorted(),
             memoryLimitBytes: raw.HostConfig?.Memory.flatMap { $0 > 0 ? $0 : nil },
             exitCode: raw.State?.ExitCode,
-            oomKilled: raw.State?.OOMKilled
+            oomKilled: raw.State?.OOMKilled,
+            state: ContainerState(dockerState: raw.State?.Status ?? "")
         )
     }
 }
 
 private struct RawInspection: Decodable {
-    struct State: Decodable { let ExitCode: Int?; let OOMKilled: Bool? }
+    struct State: Decodable { let Status: String?; let ExitCode: Int?; let OOMKilled: Bool? }
     struct Config: Decodable { let Tty: Bool? }
     struct HostConfig: Decodable {
         struct RestartPolicy: Decodable { let Name: String? }
