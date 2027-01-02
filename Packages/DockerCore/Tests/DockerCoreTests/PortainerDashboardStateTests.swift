@@ -142,3 +142,34 @@ private actor DashboardFixture {
     #expect(state.inventory?.projects.isEmpty == true)
     #expect(state.inventory?.standalone.map(\.name) == ["container-2"])
 }
+
+@Test @MainActor func dashboardPreservesDecodedOrderAndGroupingParity() async throws {
+    let fixture = DashboardFixture()
+    let json = #"""
+    [
+      {"Id":"z","Names":["/z"],"State":"running","Labels":{"com.docker.compose.project":"SITE","com.docker.compose.project.config_files":"/z/later.yml","com.docker.compose.project.working_dir":"/z"}},
+      {"Id":"solo-z","Names":["/solo-z"]},
+      {"Id":"first","Names":["/a"],"State":"exited","Labels":{"com.docker.compose.project":"site","com.docker.compose.project.config_files":"","com.docker.compose.project.working_dir":"/first"}},
+      {"Id":"tie","Names":["/A"],"State":"running","Labels":{"com.docker.compose.project":"Site","com.docker.compose.project.config_files":"/a/first.yml,/a/override.yml","com.docker.compose.project.working_dir":"/second"}},
+      {"Id":"alpha","Names":["/b"],"State":"running","Labels":{"com.docker.compose.project":"Alpha"}},
+      {"Id":"solo-first","Names":["/solo-a"]},
+      {"Id":"solo-tie","Names":["/solo-A"],"Labels":{"com.docker.compose.project":""}}
+    ]
+    """#
+    await fixture.setInventory(json, for: "1")
+    let state = dashboard(fixture)
+    await state.load()
+    let inventory = try #require(state.inventory)
+    let decoded = try ContainerInventory.decode(from: Data(json.utf8))
+    let baseline = DashboardInventory(containers: decoded)
+    #expect(inventory.containers == decoded)
+    #expect(inventory.projects == baseline.projects)
+    #expect(inventory.standalone == baseline.standalone)
+    #expect(inventory.projects.map(\.name) == ["Alpha", "site"])
+    let site = try #require(inventory.projects.last)
+    #expect(site.containers.map(\.id) == ["first", "tie", "z"])
+    #expect(site.status == .partial)
+    #expect(site.composeFileName == "first.yml")
+    #expect(site.projectPath == "/first")
+    #expect(inventory.standalone.map(\.id) == ["solo-first", "solo-tie", "solo-z"])
+}
