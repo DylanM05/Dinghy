@@ -47,3 +47,16 @@ private struct Endpoint: Decodable {
         case id = "Id", name = "Name", type = "Type", status = "Status"
     }
 }
+
+public extension PortainerInventoryClient {
+    /// Checks access to environment discovery and summarizes supported and skipped endpoints.
+    func testConnection() async throws -> String {
+        let discovery = try await discoverEnvironments()
+        let count = discovery.environments.count
+        let environments = "\(count) environment\(count == 1 ? "" : "s")"
+        if discovery.skippedUnsupportedCount > 0 {
+            return "Connected to Portainer (\(environments), \(discovery.skippedUnsupportedCount) Edge skipped)"
+        }
+        return "Connected to Portainer (\(environments))"
+    }
+}
