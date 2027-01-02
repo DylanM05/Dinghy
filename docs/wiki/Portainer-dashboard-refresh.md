@@ -15,6 +15,6 @@ Choose **Connect to Portainer** on the welcome screen. Enter the HTTPS address a
 
 The dashboard initially selects the first supported environment. Use the **Environment** picker to switch among discovered Standard and Agent environments, including when the initial container request fails. The choice lasts only for the current session. Switching clears the previous environment’s inventory while the new one loads. Search by name, image, or stack.
 
-Tap **Refresh** to rediscover environments and reload containers. The selected environment is retained by ID even if discovery order or its name changes; if it is removed, the first supported environment is selected. If loading fails, the last successful inventory for that same environment stays visible with its timestamp. Tap **Retry** to try again or go back to change the connection details. Leaving the dashboard cancels the request.
+Tap **Refresh** to rediscover environments and reload containers. Dinghy remembers the environment by ID even if its name or position changes. If it disappears, Dinghy selects the first supported environment. If loading fails, the last successful inventory for that same environment stays visible with its timestamp. Tap **Retry** to try again or go back to change the connection details. Leaving the dashboard cancels the request.
 
 ![Portainer dashboard with sample containers](portainer-dashboard.png)

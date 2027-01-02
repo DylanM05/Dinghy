@@ -164,14 +164,17 @@ private struct PortainerConnectionView: View {
 }
 
 private struct PortainerDashboardView: View {
-    let client: PortainerInventoryClient
     @State private var state: PortainerDashboardState
     @State private var requestID = 0
     @State private var discover = true
     @State private var query = ""
 
+    private func refresh() {
+        discover = true
+        requestID += 1
+    }
+
     init(client: PortainerInventoryClient) {
-        self.client = client
         _state = State(initialValue: PortainerDashboardState(client: client))
     }
 
@@ -186,12 +189,12 @@ private struct PortainerDashboardView: View {
                         Text("Showing data from \(lastSuccess.formatted())")
                             .foregroundStyle(.secondary)
                     }
-                    Button("Retry") { discover = true; requestID += 1 }
+                    Button("Retry") { refresh() }
                 }
             }
             if let discovery = state.discovery {
                 if let environment = state.selectedEnvironment {
-                    Section("Environment") {
+                    Section {
                         Picker("Environment", selection: Binding(
                             get: { state.selectedEnvironment?.id ?? environment.id },
                             set: { id in
@@ -205,7 +208,7 @@ private struct PortainerDashboardView: View {
                                 Text(option.name).tag(option.id)
                             }
                         }
-                        Text(environment.status.capitalized).foregroundStyle(.secondary)
+                        LabeledContent("Status", value: environment.status.capitalized)
                     }
                     if let containers = state.containers, containers.isEmpty {
                         ContentUnavailableView("No containers", systemImage: "shippingbox", description: Text("This environment has no containers."))
@@ -233,7 +236,7 @@ private struct PortainerDashboardView: View {
         .navigationTitle("Portainer")
         .toolbar {
             if !state.loading && state.discovery != nil && state.errorMessage == nil {
-                Button("Refresh", systemImage: "arrow.clockwise") { discover = true; requestID += 1 }
+                Button("Refresh", systemImage: "arrow.clockwise") { refresh() }
             }
         }
         .task(id: requestID) {

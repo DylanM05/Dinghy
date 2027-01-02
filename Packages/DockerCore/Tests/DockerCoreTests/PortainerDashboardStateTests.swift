@@ -13,7 +13,16 @@ private actor DashboardFixture {
     func setFailure(_ ids: Set<String>) { failingIDs = ids }
     func setDelay(_ id: String) { delayID = id }
     func paths() -> [String] { requests }
-    func hasDelay() -> Bool { delayed != nil }
+    func waitForRequest() async throws {
+        let deadline = ContinuousClock.now + .seconds(5)
+        while delayed == nil {
+            guard ContinuousClock.now < deadline else {
+                delayID = nil
+                throw URLError(.timedOut)
+            }
+            await Task.yield()
+        }
+    }
     func release() { delayed?.resume(returning: Data(#"[{"Id":"old","Names":["/old"]}]"#.utf8)); delayed = nil }
     func get(_ url: URL) async throws -> Data {
         requests.append(url.path)
@@ -66,13 +75,13 @@ private actor DashboardFixture {
     #expect(paths.filter { $0 == "/api/endpoints" }.count == 4)
 }
 
-@Test @MainActor func switchingInvalidatesOldInventoryAndCompletion() async {
+@Test @MainActor func switchingInvalidatesOldInventoryAndCompletion() async throws {
     let fixture = DashboardFixture()
     let state = dashboard(fixture)
     await state.load()
     await fixture.setDelay("1")
     let old = Task { await state.load(discover: false) }
-    while !(await fixture.hasDelay()) { await Task.yield() }
+    try await fixture.waitForRequest()
     state.selectEnvironment(id: "2")
     #expect(state.containers == nil)
     #expect(state.lastSuccess == nil)
@@ -84,14 +93,14 @@ private actor DashboardFixture {
     #expect(!state.loading)
 }
 
-@Test @MainActor func cancelledLoadDoesNotReportErrorOrReplaceData() async {
+@Test @MainActor func cancelledLoadDoesNotReportErrorOrReplaceData() async throws {
     let fixture = DashboardFixture()
     let state = dashboard(fixture)
     await state.load()
     let timestamp = state.lastSuccess
     await fixture.setDelay("1")
     let task = Task { await state.load(discover: false) }
-    while !(await fixture.hasDelay()) { await Task.yield() }
+    try await fixture.waitForRequest()
     task.cancel()
     await fixture.release()
     await task.value

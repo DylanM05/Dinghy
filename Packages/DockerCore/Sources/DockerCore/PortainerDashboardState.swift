@@ -31,6 +31,7 @@ public final class PortainerDashboardState {
 
     /// Rediscovery retains the selected ID; selecting an environment can load it directly.
     public func load(discover: Bool = true) async {
+        guard !Task.isCancelled else { return }
         generation += 1
         let request = generation
         loading = true
@@ -42,8 +43,7 @@ public final class PortainerDashboardState {
                 try Task.checkCancellation()
                 guard generation == request else { return }
                 discovery = found
-                let environment = found.environments.first(where: { $0.id == selectedEnvironment?.id })
-                    ?? found.environments.first
+                let environment = found.environment(preferredID: selectedEnvironment?.id)
                 if environment?.id != selectedEnvironment?.id {
                     containers = nil
                     lastSuccess = nil
@@ -53,7 +53,7 @@ public final class PortainerDashboardState {
             guard let environment = selectedEnvironment else { return }
             let inventory = try await client.containers(in: environment)
             try Task.checkCancellation()
-            guard generation == request, selectedEnvironment?.id == environment.id else { return }
+            guard generation == request else { return }
             containers = inventory
             lastSuccess = Date()
         } catch {
