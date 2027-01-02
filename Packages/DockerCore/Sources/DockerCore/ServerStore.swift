@@ -6,6 +6,7 @@ public enum ServerStoreError: Error, Equatable, Sendable {
     case configurationChanged
     case serverNotFound
     case invalidStoredServers
+    case invalidServerAddress
 }
 
 /// Persists server profiles in `UserDefaults` and keeps secrets in the Keychain behind rotating revisions.
@@ -104,10 +105,10 @@ public final class ServerStore: @unchecked Sendable {
     public func persistJWT(_ token: String, for profile: ServerProfile) throws {
         try withCredentialLock {
             let servers = try loadStoredServers()
-            guard !profile.isDemo, let revision = profile.credentialRevision else { return }
+            guard !profile.isDemo else { return }
             guard unlockedIsConnectionCurrent(profile, in: servers) else { return }
             guard var current = try keychain.load(for: profile.id),
-                  current.revision == revision else { return }
+                  current.revision == profile.credentialRevision else { return }
             current.jwtToken = token
             try keychain.save(current, for: profile.id)
         }
@@ -128,13 +129,13 @@ public final class ServerStore: @unchecked Sendable {
         return UUID(uuidString: raw)
     }
 
-    public func saveActiveServerId(_ id: UUID?) {
-        lock.lock()
-        defer { lock.unlock() }
-        if let id {
-            defaults.set(id.uuidString, forKey: Keys.activeServerId)
-        } else {
-            defaults.removeObject(forKey: Keys.activeServerId)
+    public func saveActiveServerId(_ id: UUID?) throws {
+        try withCredentialLock {
+            if let id {
+                defaults.set(id.uuidString, forKey: Keys.activeServerId)
+            } else {
+                defaults.removeObject(forKey: Keys.activeServerId)
+            }
         }
     }
 
@@ -157,6 +158,10 @@ public final class ServerStore: @unchecked Sendable {
         credentials: ServerCredentials?,
         servers existingServers: [ServerProfile]
     ) throws -> ServerProfile {
+        guard (profile.isDemo && profile.baseURL.isEmpty) || ServerAddress(profile.baseURL) != nil,
+              profile.tugtainer.map({ ServerAddress($0.baseURL) != nil }) ?? true else {
+            throw ServerStoreError.invalidServerAddress
+        }
         var servers = existingServers
         var saved = profile
         saved.dropUnusableCertificates()

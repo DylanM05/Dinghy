@@ -426,7 +426,7 @@ private struct StoreFixture {
         credentials: ServerCredentials(apiKey: "synthetic-key-2")
     )
 
-    fixture.store.saveActiveServerId(first.id)
+    try fixture.store.saveActiveServerId(first.id)
     #expect(fixture.store.loadActiveServerId() == first.id)
 
     try fixture.store.deleteServer(id: second.id)
@@ -476,7 +476,7 @@ private struct StoreFixture {
             ServerProfile(name: "Live", backendType: .portainer, baseURL: "https://example.com"),
             credentials: ServerCredentials(apiKey: "synthetic-key")
         )
-        fixture.store.saveActiveServerId(saved.id)
+        try fixture.store.saveActiveServerId(saved.id)
         let originalCredentials = fixture.keychain.rawEntry(for: saved.id)
         fixture.defaults.set(invalidValue, forKey: "dinghy.servers.v1")
         fixture.keychain.resetCounts()
@@ -511,4 +511,80 @@ private struct StoreFixture {
     #expect(savedDemo.credentialRevision == nil)
     #expect(!fixture.store.isConnectionCurrent(live))
     #expect(fixture.store.isConnectionCurrent(savedDemo))
+}
+
+@Test func rejectsCredentialBearingAddressesWithoutMutation() throws {
+    let fixture = try StoreFixture()
+    defer { fixture.cleanup() }
+    let saved = try fixture.store.saveServer(
+        ServerProfile(name: "Live", backendType: .portainer, baseURL: "https://example.com"),
+        credentials: ServerCredentials(apiKey: "original")
+    )
+    let before = fixture.defaults.data(forKey: "dinghy.servers.v1")
+    let credentials = fixture.keychain.rawEntry(for: saved.id)
+    fixture.keychain.resetCounts()
+
+    for linked in [false, true] {
+        var invalid = saved
+        if linked {
+            invalid.tugtainer = TugtainerLink(baseURL: "https://user:password@updates.example.com", hostId: 1, hostName: "Host")
+        } else {
+            invalid.baseURL = "https://user:password@example.com"
+        }
+        #expect(throws: ServerStoreError.invalidServerAddress) {
+            try fixture.store.saveServer(invalid, credentials: ServerCredentials(apiKey: "replacement"))
+        }
+        #expect(fixture.defaults.data(forKey: "dinghy.servers.v1") == before)
+        #expect(fixture.keychain.rawEntry(for: saved.id) == credentials)
+        #expect(fixture.keychain.counts() == (save: 0, load: 0, delete: 0))
+    }
+}
+
+@Test func refreshesLegacyJWTOnlyWithExistingMatchingCredentials() throws {
+    let fixture = try StoreFixture()
+    defer { fixture.cleanup() }
+    let profile = try fixture.store.saveServer(
+        ServerProfile(name: "Legacy", backendType: .portainer, baseURL: "https://example.com"),
+        credentials: nil
+    )
+    try fixture.store.persistJWT("absent", for: profile)
+    #expect(fixture.keychain.rawEntry(for: profile.id) == nil)
+    try fixture.keychain.save(ServerCredentials(username: "legacy"), for: profile.id)
+    try fixture.store.persistJWT("refreshed", for: profile)
+    #expect(fixture.keychain.rawEntry(for: profile.id)?.jwtToken == "refreshed")
+    #expect(fixture.keychain.rawEntry(for: profile.id)?.revision == nil)
+    var stale = profile
+    stale.baseURL = "https://other.example.com"
+    try fixture.store.persistJWT("stale", for: stale)
+    #expect(fixture.keychain.rawEntry(for: profile.id)?.jwtToken == "refreshed")
+}
+
+@Test func activeSelectionUsesSharedFileLockAcrossStores() throws {
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let lockURL = directory.appendingPathComponent("lock")
+    let fixture = try StoreFixture(credentialLockURL: lockURL)
+    defer { fixture.cleanup() }
+    let other = ServerStore(defaults: fixture.defaults, keychain: fixture.keychain, credentialLockURL: lockURL)
+    let first = try fixture.store.saveServer(ServerProfile(name: "First", backendType: .portainer, baseURL: "https://first.example.com"), credentials: nil)
+    let second = try fixture.store.saveServer(ServerProfile(name: "Second", backendType: .portainer, baseURL: "https://second.example.com"), credentials: nil)
+    try fixture.store.saveActiveServerId(first.id)
+    try other.deleteServer(id: first.id)
+    #expect(fixture.store.loadActiveServerId() == nil)
+    try other.saveActiveServerId(second.id)
+    try fixture.store.deleteServer(id: first.id)
+    #expect(other.loadActiveServerId() == second.id)
+
+    let invalidLock = directory.appendingPathComponent("missing/lock")
+    let inaccessible = ServerStore(defaults: fixture.defaults, keychain: fixture.keychain, credentialLockURL: invalidLock)
+    #expect(throws: (any Error).self) { try inaccessible.saveActiveServerId(nil) }
+    #expect(other.loadActiveServerId() == second.id)
+}
+
+@Test func acceptsLegacyDemoWithoutAddress() throws {
+    let fixture = try StoreFixture()
+    defer { fixture.cleanup() }
+    let demo = ServerProfile(name: "Demo", backendType: .demo, baseURL: "", isDemo: true)
+    #expect(try fixture.store.saveServer(demo, credentials: nil) == demo)
 }
