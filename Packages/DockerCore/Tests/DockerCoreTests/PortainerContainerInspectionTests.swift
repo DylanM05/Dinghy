@@ -64,3 +64,18 @@ private func inspectionEnvironment() throws -> PortainerEnvironment {
     let task = Task { try await cancelled.inspectContainer(in: environment, containerID: "abc") }
     await #expect(throws: CancellationError.self) { try await task.value }
 }
+
+@Test func offlineRuntimeDetailsShowExitOnlyForStoppedInventory() {
+    let inspection = DemoActivity.inspection
+    #expect(inspection.restartPolicy == "unless-stopped")
+    #expect(inspection.networkNames == ["media"])
+    #expect(inspection.mountDestinations == ["/config", "/media"])
+    #expect(inspection.memoryLimitBytes == 1_073_741_824)
+    for state: ContainerState in [.running, .paused, .restarting, .created, .removing, .unknown] {
+        #expect(inspection.exitInformation(for: state) == nil)
+    }
+    for state: ContainerState in [.exited, .dead] {
+        let exit = inspection.exitInformation(for: state)
+        #expect(exit?.code == 1 && exit?.oomKilled == false)
+    }
+}

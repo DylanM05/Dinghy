@@ -1,6 +1,10 @@
 # Container metrics and logs
 
-Open a container from the dashboard or search results. Under **Activity**, choose **View metrics** or **View recent logs**. To try both screens offline, choose **Explore demo** and open **jellyfin**.
+Open a container from the dashboard or search results. Under **Activity**, choose **View runtime details**, **View metrics** or **View recent logs**. To try these screens offline, choose **Explore demo** and open **jellyfin**.
+
+## Runtime details
+
+This read-only snapshot shows the restart policy, TTY setting, memory limit, network names and mount destinations. For a container last reported as exited or dead, it also shows available exit and out-of-memory information. That state comes from the inventory when the detail screen opened and may have changed since. The demo uses synthetic values. Environment variables, commands and labels are not shown.
 
 ## Metrics
 

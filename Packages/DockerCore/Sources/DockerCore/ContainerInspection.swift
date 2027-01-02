@@ -8,6 +8,12 @@ public struct ContainerInspection: Sendable, Equatable {
     public let memoryLimitBytes: UInt64?
     public let exitCode: Int?
     public let oomKilled: Bool?
+
+    /// Exit information is meaningful only when inventory last reported a stopped container.
+    public func exitInformation(for state: ContainerState) -> (code: Int?, oomKilled: Bool?)? {
+        guard state == .exited || state == .dead else { return nil }
+        return (exitCode, oomKilled)
+    }
 }
 
 public enum ContainerInspectionError: Error, Equatable, Sendable {
