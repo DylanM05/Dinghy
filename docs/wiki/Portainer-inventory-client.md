@@ -1,6 +1,8 @@
 # Portainer inventory client
 
-`PortainerInventoryClient` discovers environments and lists containers. For production, use `try PortainerInventoryClient(address:credentials:)` to create an authenticated client with the isolated HTTPS transport. Call `refreshDashboard()` to discover environments and load containers. Callers supplying their own transport can use `init(address:get:)` if it already checks HTTP status, or `init(http:address:)` to have the client check it.
+Create a client with `try PortainerInventoryClient(address: address, credentials: credentials)`. Call `refreshDashboard()` to discover environments and load containers over HTTPS. When switching servers or credentials, cancel the refresh task and create a new client.
+
+If you supply your own transport, use `init(address:get:)` when it already checks HTTP status or `init(http:address:)` to have the client check it.
 
 Discovery uses `api/endpoints`. Container inventory accepts a discovered environment and uses `api/endpoints/{id}/docker/containers/json?all=1`. Both routes retain any proxy path in the server address. The existing discovery and inventory decoders interpret the responses. Transport and decoding errors propagate to the caller, and cancellation is checked before and after each GET.
 

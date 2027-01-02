@@ -13,7 +13,7 @@ public enum PortainerInventoryConfigurationError: Error, Equatable, Sendable {
     case invalidAPIKey
 }
 
-/// Reads Portainer inventory using a caller-provided, authenticated GET transport.
+/// Reads Portainer inventory using the isolated HTTPS transport or a caller-provided transport.
 public struct PortainerInventoryClient: Sendable {
     private let address: ServerAddress
     private let get: @Sendable (URL) async throws -> Data
