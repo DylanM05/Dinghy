@@ -7,7 +7,15 @@ import Testing
         ("[]", "Connected to Portainer (0 environments)"),
         (#"[{"Id":1,"Name":"offline","Type":1,"Status":2}]"#,
          "Connected to Portainer (1 environment)"),
-        (#"[{"Id":1,"Name":"online","Type":1,"Status":1},{"Id":2,"Name":"offline","Type":2,"Status":2},{"Id":3,"Name":"edge","Type":4,"Status":1},{"Id":4,"Name":"edge async","Type":7,"Status":2},{"Id":5,"Name":"other","Type":3,"Status":1}]"#,
+        ("""
+         [
+            {"Id":1,"Name":"online","Type":1,"Status":1},
+            {"Id":2,"Name":"offline","Type":2,"Status":2},
+            {"Id":3,"Name":"edge","Type":4,"Status":1},
+            {"Id":4,"Name":"edge async","Type":7,"Status":2},
+            {"Id":5,"Name":"other","Type":3,"Status":1}
+         ]
+         """,
          "Connected to Portainer (2 environments, 2 Edge skipped)"),
         (#"[{"Id":1,"Name":"edge","Type":4,"Status":1}]"#,
          "Connected to Portainer (0 environments, 1 Edge skipped)")
