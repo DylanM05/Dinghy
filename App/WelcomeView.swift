@@ -79,6 +79,7 @@ private struct DemoDashboardView: View {
 private struct DashboardInventoryRows: View {
     let inventory: DashboardInventory
     let query: String
+    var source: ContainerActivitySource = .demo
 
     var body: some View {
         if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -87,13 +88,13 @@ private struct DashboardInventoryRows: View {
                 ContentUnavailableView.search(text: query)
             } else {
                 Section("Containers") {
-                    ForEach(results) { container in ContainerRow(container: container) }
+                    ForEach(results) { container in ContainerRow(container: container, source: source) }
                 }
             }
         } else {
             ForEach(inventory.projects) { project in
                 Section {
-                    ForEach(project.containers) { container in ContainerRow(container: container) }
+                    ForEach(project.containers) { container in ContainerRow(container: container, source: source) }
                 } header: {
                     HStack {
                         Text(project.name)
@@ -104,7 +105,7 @@ private struct DashboardInventoryRows: View {
             }
             if !inventory.standalone.isEmpty {
                 Section("Standalone") {
-                    ForEach(inventory.standalone) { container in ContainerRow(container: container) }
+                    ForEach(inventory.standalone) { container in ContainerRow(container: container, source: source) }
                 }
             }
         }
@@ -113,10 +114,11 @@ private struct DashboardInventoryRows: View {
 
 private struct ContainerRow: View {
     let container: ContainerSummary
+    let source: ContainerActivitySource
 
     var body: some View {
         NavigationLink {
-            ContainerDetailView(container: container)
+            ContainerDetailView(container: container, source: source)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Text(container.name).font(.headline)
@@ -195,6 +197,7 @@ private struct PortainerConnectionView: View {
 }
 
 private struct PortainerDashboardView: View {
+    private let client: PortainerInventoryClient
     @State private var state: PortainerDashboardState
     @State private var requestID = 0
     @State private var completedRequestID: Int?
@@ -207,6 +210,7 @@ private struct PortainerDashboardView: View {
     }
 
     init(client: PortainerInventoryClient) {
+        self.client = client
         _state = State(initialValue: PortainerDashboardState(client: client))
     }
 
@@ -245,7 +249,7 @@ private struct PortainerDashboardView: View {
                     if let containers = state.containers, containers.isEmpty {
                         ContentUnavailableView("No containers", systemImage: "shippingbox", description: Text("This environment has no containers."))
                     } else if let inventory = state.inventory {
-                        DashboardInventoryRows(inventory: inventory, query: query)
+                        DashboardInventoryRows(inventory: inventory, query: query, source: .connected(client, environment))
                     }
                 } else {
                     ContentUnavailableView("No supported environments", systemImage: "server.rack", description: Text("Portainer did not return a supported environment."))
