@@ -31,6 +31,7 @@ private func stackEnvironment(_ id: Int = 42) throws -> PortainerEnvironment {
 @Test func managedStacksRejectInvalidResponses() async throws {
     let environment = try stackEnvironment()
     for body in [
+        #"[{"Id":1,"EndpointId":42,"Name":"web","Status":1,"GitConfig":false}]"#,
         #"[{"Id":1,"EndpointId":43,"Name":"web","Status":1}]"#,
         #"[{"Id":1,"Name":"web","Status":1}]"#,
         #"[{"Id":0,"EndpointId":42,"Name":"web","Status":1}]"#,

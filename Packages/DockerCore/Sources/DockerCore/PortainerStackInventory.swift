@@ -45,7 +45,13 @@ private struct Stack: Decodable {
     let endpointID: Int
     let name: String
     let status: Int
-    struct GitConfig: Decodable {}
+
+    struct GitConfig: Decodable {
+        init(from decoder: Decoder) throws {
+            _ = try decoder.container(keyedBy: CodingKeys.self)
+        }
+    }
+
     let gitConfig: GitConfig?
 
     enum CodingKeys: String, CodingKey {
