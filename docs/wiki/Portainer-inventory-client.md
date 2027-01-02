@@ -1,6 +1,8 @@
 # Portainer inventory client
 
-`PortainerInventoryClient` discovers environments and lists containers. The caller supplies the transport. Use `init(address:get:)` if the transport already checks HTTP status. Use `init(http:address:)` to have the client check it.
+Create a client with `try PortainerInventoryClient(address: address, credentials: credentials)`. Call `refreshDashboard()` to discover environments and load containers over HTTPS. When switching servers or credentials, cancel the refresh task and create a new client.
+
+If you supply your own transport, use `init(address:get:)` when it already checks HTTP status or `init(http:address:)` to have the client check it.
 
 Discovery uses `api/endpoints`. Container inventory accepts a discovered environment and uses `api/endpoints/{id}/docker/containers/json?all=1`. Both routes retain any proxy path in the server address. The existing discovery and inventory decoders interpret the responses. Transport and decoding errors propagate to the caller, and cancellation is checked before and after each GET.
 
@@ -10,6 +12,6 @@ The HTTP initializer passes only 2xx responses to the decoder. An empty list nee
 
 ## Portainer API keys
 
-Use `init(http:address:credentials:)` with an HTTPS address and a nonempty API key. The key must contain only printable ASCII characters without whitespace. Invalid input raises `PortainerInventoryConfigurationError` before the client makes a request.
+The production initializer requires an HTTPS address and a nonempty API key. The custom transport initializer `init(http:address:credentials:)` applies the same validation. The key must contain only printable ASCII characters without whitespace. Invalid input raises `PortainerInventoryConfigurationError` before the client makes a request.
 
-The client sends `X-API-Key` on both routes and ignores other credential fields, including custom headers. Supply a transport that validates TLS certificates and blocks automatic redirects so the key stays on the configured server.
+The client sends `X-API-Key` on both routes and ignores other credential fields, including custom headers. The production transport uses system TLS trust, restricts requests to the configured origin, and blocks automatic redirects. Custom transports must enforce these protections themselves.
