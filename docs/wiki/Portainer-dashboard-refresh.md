@@ -8,3 +8,5 @@ The result keeps the discovery list and any note about skipped Edge environments
 - A selected environment with an empty list means the request succeeded and returned no containers.
 
 Transport errors, decoding failures and cancellation propagate to the caller.
+
+The welcome screen also offers a read-only Portainer connection. Enter an HTTPS address and API key, then tap Connect. The key is held only in memory for the session and is cleared when the address changes or the dashboard is closed. The dashboard displays the selected environment, any skipped Edge note, and either its containers or an explanation when no supported environment is available. Failures show fixed messages without server response details; Retry starts a new refresh. Leaving the dashboard cancels its refresh.
