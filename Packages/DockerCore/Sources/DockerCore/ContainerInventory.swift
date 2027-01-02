@@ -106,6 +106,21 @@ public struct ContainerSummary: Identifiable, Codable, Hashable, Sendable {
         self.labels = labels
     }
 
+    public var faultReason: String? {
+        switch state {
+        case .dead: return "Dead"
+        case .restarting: return "Restarting"
+        case .running where health == .unhealthy: return "Unhealthy"
+        case .exited:
+            guard let range = statusText.range(of: #"^Exited \((-?\d+)\)"#, options: [.regularExpression, .caseInsensitive]),
+                  let code = Int(statusText[range].dropFirst("Exited (".count).dropLast()), code != 0 else { return nil }
+            return "Exited with code \(code)"
+        default: return nil
+        }
+    }
+
+    public var isFault: Bool { faultReason != nil }
+
     public var isUnhealthy: Bool {
         health == .unhealthy || state == .restarting || state == .dead
     }
