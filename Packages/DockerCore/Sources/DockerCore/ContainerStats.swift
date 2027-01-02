@@ -34,32 +34,45 @@ extension ContainerStats {
         }()
         let cache = raw.memory_stats?.stats?.inactive_file ?? raw.memory_stats?.stats?.cache ?? 0
         let memory = raw.memory_stats?.usage.map { $0 >= cache ? $0 - cache : $0 }
-        func network(_ key: KeyPath<RawStats.Network, UInt64?>) -> UInt64? {
-            guard let networks = raw.networks, !networks.isEmpty else { return nil }
-            let values = networks.values.compactMap { $0[keyPath: key] }
-            return values.count == networks.count ? checkedSum(values) : nil
+        var rx = CounterTotal()
+        var tx = CounterTotal()
+        for network in raw.networks?.values ?? [:].values {
+            rx.add(network.rx_bytes)
+            tx.add(network.tx_bytes)
         }
-        func block(_ operation: String) -> UInt64? {
-            guard let entries = raw.blkio_stats?.io_service_bytes_recursive else { return nil }
-            let matching = entries.filter { $0.op?.lowercased() == operation }
-            let values = matching.compactMap(\.value)
-            return !matching.isEmpty && values.count == matching.count ? checkedSum(values) : nil
+        var read = CounterTotal()
+        var write = CounterTotal()
+        for entry in raw.blkio_stats?.io_service_bytes_recursive ?? [] {
+            switch entry.op?.lowercased() {
+            case "read": read.add(entry.value)
+            case "write": write.add(entry.value)
+            default: break
+            }
         }
         self.init(cpuPercent: cpu, memoryUsageBytes: memory,
-                              memoryLimitBytes: raw.memory_stats?.limit ?? 0, capturedAt: capturedAt,
-                              networkRxBytes: network(\.rx_bytes), networkTxBytes: network(\.tx_bytes),
-                              blockReadBytes: block("read"), blockWriteBytes: block("write"))
+                  memoryLimitBytes: raw.memory_stats?.limit ?? 0, capturedAt: capturedAt,
+                  networkRxBytes: rx.value, networkTxBytes: tx.value,
+                  blockReadBytes: read.value, blockWriteBytes: write.value)
     }
 }
 
-private func checkedSum(_ values: [UInt64]) -> UInt64? {
-    var total: UInt64 = 0
-    for value in values {
+private struct CounterTotal {
+    private var total: UInt64 = 0
+    private var seen = false
+    private var valid = true
+
+    mutating func add(_ value: UInt64?) {
+        seen = true
+        guard valid, let value else {
+            valid = false
+            return
+        }
         let result = total.addingReportingOverflow(value)
-        guard !result.overflow else { return nil }
         total = result.partialValue
+        valid = !result.overflow
     }
-    return total
+
+    var value: UInt64? { seen && valid ? total : nil }
 }
 
 private struct RawStats: Decodable {

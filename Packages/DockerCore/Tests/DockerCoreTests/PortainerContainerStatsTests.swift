@@ -106,3 +106,28 @@ private func statsEnvironment() throws -> PortainerEnvironment {
     }
     await #expect(throws: CancellationError.self) { try await task.value }
 }
+
+@Test func statsCounterTotalsDistinguishAbsentZeroAndInvalid() throws {
+    func sample(_ json: String) throws -> ContainerStats {
+        try ContainerStats(data: Data(json.utf8), capturedAt: Date(timeIntervalSince1970: 0))
+    }
+
+    for json in ["{}", #"{"networks":{},"blkio_stats":{"io_service_bytes_recursive":[]}}"#,
+                 #"{"blkio_stats":{"io_service_bytes_recursive":[{"op":"Other","value":0},{"value":1}]}}"#] {
+        let stats = try sample(json)
+        #expect(stats.networkRxBytes == nil && stats.networkTxBytes == nil)
+        #expect(stats.blockReadBytes == nil && stats.blockWriteBytes == nil)
+    }
+
+    let zero = try sample(#"{"networks":{"a":{"rx_bytes":0,"tx_bytes":0}},"blkio_stats":{"io_service_bytes_recursive":[{"op":"rEaD","value":0},{"op":"WRITE","value":0},{"op":"other"}]}}"#)
+    #expect(zero.networkRxBytes == 0 && zero.networkTxBytes == 0)
+    #expect(zero.blockReadBytes == 0 && zero.blockWriteBytes == 0)
+
+    let missing = try sample(#"{"networks":{"a":{"rx_bytes":3,"tx_bytes":4},"b":{"tx_bytes":5}},"blkio_stats":{"io_service_bytes_recursive":[{"op":"READ"},{"op":"read","value":1},{"op":"wRiTe","value":7},{"op":"other"}]}}"#)
+    #expect(missing.networkRxBytes == nil && missing.networkTxBytes == 9)
+    #expect(missing.blockReadBytes == nil && missing.blockWriteBytes == 7)
+
+    let overflow = try sample(#"{"networks":{"a":{"rx_bytes":2,"tx_bytes":18446744073709551615},"b":{"rx_bytes":3,"tx_bytes":1}},"blkio_stats":{"io_service_bytes_recursive":[{"op":"read","value":4},{"op":"WRITE","value":18446744073709551615},{"op":"write","value":1}]}}"#)
+    #expect(overflow.networkRxBytes == 5 && overflow.networkTxBytes == nil)
+    #expect(overflow.blockReadBytes == 4 && overflow.blockWriteBytes == nil)
+}
