@@ -1,5 +1,10 @@
 # Portainer dashboard refresh
 
-`PortainerInventoryClient.refreshDashboard(requestedEnvironmentID:)` discovers environments, selects the requested supported environment when present, or falls back to the first supported environment in discovery order. Offline environments remain eligible. It then loads that environment's containers using the existing read-only inventory client.
+`PortainerInventoryClient.refreshDashboard(requestedEnvironmentID:)` looks for the requested environment among the supported endpoints. If the caller omits the ID or the ID no longer matches, the client selects the first supported environment in discovery order. It tries to load containers even when Portainer marks that environment offline.
 
-The result includes the complete discovery result, including its skipped Edge environment note, the selected environment, and its containers. When no supported environment exists, the selection is `nil` and no container request is made. A selected environment with an empty container list represents a successful empty inventory. Transport, decoding, and cancellation errors propagate to the caller.
+The result keeps the discovery list and any note about skipped Edge environments. Check `selectedEnvironment` to distinguish two empty results.
+
+- A nil selection means discovery found no supported environment. The client skipped the container request.
+- A selected environment with an empty list means the request succeeded and returned no containers.
+
+Transport errors, decoding failures and cancellation propagate to the caller.

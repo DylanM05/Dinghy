@@ -9,9 +9,10 @@ extension PortainerInventoryClient {
     /// Discovers environments and loads containers for the requested or first supported one.
     public func refreshDashboard(requestedEnvironmentID: String? = nil) async throws -> PortainerDashboardRefresh {
         let discovery = try await discoverEnvironments()
-        let selected = discovery.environments.first { $0.id == requestedEnvironmentID }
-            ?? discovery.environments.first
-        guard let selected else {
+        let requested = requestedEnvironmentID.flatMap { id in
+            discovery.environments.first { $0.id == id }
+        }
+        guard let selected = requested ?? discovery.environments.first else {
             return PortainerDashboardRefresh(discovery: discovery, selectedEnvironment: nil, containers: [])
         }
         let inventory = try await containers(in: selected)
