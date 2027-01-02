@@ -35,7 +35,7 @@ extension PortainerStackSummary {
             }
             return Self(id: stack.id, name: stack.name,
                         status: stack.status == 1 ? .running : .stopped,
-                        isGitBacked: stack.isGitBacked)
+                        isGitBacked: stack.gitConfig != nil)
         }
     }
 }
@@ -45,18 +45,10 @@ private struct Stack: Decodable {
     let endpointID: Int
     let name: String
     let status: Int
-    let isGitBacked: Bool
+    struct GitConfig: Decodable {}
+    let gitConfig: GitConfig?
 
     enum CodingKeys: String, CodingKey {
         case id = "Id", endpointID = "EndpointId", name = "Name", status = "Status", gitConfig = "GitConfig"
-    }
-
-    init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        id = try values.decode(Int.self, forKey: .id)
-        endpointID = try values.decode(Int.self, forKey: .endpointID)
-        name = try values.decode(String.self, forKey: .name)
-        status = try values.decode(Int.self, forKey: .status)
-        isGitBacked = try values.contains(.gitConfig) && !values.decodeNil(forKey: .gitConfig)
     }
 }

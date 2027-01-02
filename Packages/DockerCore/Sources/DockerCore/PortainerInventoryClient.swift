@@ -86,9 +86,7 @@ public struct PortainerInventoryClient: Sendable {
 
     /// Loads managed stack summaries for one environment without fetching stack details.
     public func stacks(in environment: PortainerEnvironment) async throws -> [PortainerStackSummary] {
-        guard !environment.id.isEmpty,
-              environment.id.utf8.allSatisfy({ (48...57).contains($0) }),
-              let endpointID = Int(environment.id), endpointID > 0 else {
+        guard let endpointID = Int(environment.id), endpointID > 0, String(endpointID) == environment.id else {
             throw PortainerStackInventoryError.invalidEnvironmentID
         }
         let url = address.url.appendingPathComponent("api/stacks")
