@@ -164,38 +164,56 @@ private struct PortainerConnectionView: View {
 }
 
 private struct PortainerDashboardView: View {
-    let client: PortainerInventoryClient
-    @State private var result: PortainerDashboardRefresh?
-    @State private var errorMessage: String?
-    @State private var lastSuccess: Date?
-    @State private var loading = true
+    @State private var state: PortainerDashboardState
     @State private var requestID = 0
+    @State private var discover = true
     @State private var query = ""
+
+    private func refresh() {
+        discover = true
+        requestID += 1
+    }
+
+    init(client: PortainerInventoryClient) {
+        _state = State(initialValue: PortainerDashboardState(client: client))
+    }
 
     var body: some View {
         List {
-            if loading {
-                ProgressView(result == nil ? "Loading dashboard" : "Refreshing dashboard")
-            } else if let errorMessage {
+            if state.loading {
+                ProgressView(state.containers == nil ? "Loading dashboard" : "Refreshing dashboard")
+            } else if let errorMessage = state.errorMessage {
                 Section {
                     Text(errorMessage)
-                    if let lastSuccess {
+                    if let lastSuccess = state.lastSuccess {
                         Text("Showing data from \(lastSuccess.formatted())")
                             .foregroundStyle(.secondary)
                     }
-                    Button("Retry") { requestID += 1 }
+                    Button("Retry") { refresh() }
                 }
             }
-            if let result {
-                if let environment = result.selectedEnvironment {
-                    Section("Environment") {
-                        Text(environment.name)
-                        Text(environment.status.capitalized).foregroundStyle(.secondary)
+            if let discovery = state.discovery {
+                if let environment = state.selectedEnvironment {
+                    Section {
+                        Picker("Environment", selection: Binding(
+                            get: { state.selectedEnvironment?.id ?? environment.id },
+                            set: { id in
+                                guard id != state.selectedEnvironment?.id else { return }
+                                state.selectEnvironment(id: id)
+                                discover = false
+                                requestID += 1
+                            }
+                        )) {
+                            ForEach(discovery.environments, id: \.id) { option in
+                                Text(option.name).tag(option.id)
+                            }
+                        }
+                        LabeledContent("Status", value: environment.status.capitalized)
                     }
-                    if result.containers.isEmpty {
+                    if let containers = state.containers, containers.isEmpty {
                         ContentUnavailableView("No containers", systemImage: "shippingbox", description: Text("This environment has no containers."))
-                    } else {
-                        let results = ContainerInventory.search(result.containers, query: query)
+                    } else if let containers = state.containers {
+                        let results = ContainerInventory.search(containers, query: query)
                         if results.isEmpty {
                             ContentUnavailableView.search(text: query)
                         } else {
@@ -209,7 +227,7 @@ private struct PortainerDashboardView: View {
                 } else {
                     ContentUnavailableView("No supported environments", systemImage: "server.rack", description: Text("Portainer did not return a supported environment."))
                 }
-                if let note = result.discovery.skippedNote {
+                if let note = discovery.skippedNote {
                     Section { Text(note).font(.footnote).foregroundStyle(.secondary) }
                 }
             }
@@ -217,23 +235,12 @@ private struct PortainerDashboardView: View {
         .searchable(text: $query, prompt: "Search name, image, or stack")
         .navigationTitle("Portainer")
         .toolbar {
-            if !loading && result != nil && errorMessage == nil {
-                Button("Refresh", systemImage: "arrow.clockwise") { requestID += 1 }
+            if !state.loading && state.discovery != nil && state.errorMessage == nil {
+                Button("Refresh", systemImage: "arrow.clockwise") { refresh() }
             }
         }
         .task(id: requestID) {
-            loading = true
-            errorMessage = nil
-            do {
-                let refreshed = try await client.refreshDashboard()
-                try Task.checkCancellation()
-                result = refreshed
-                lastSuccess = Date()
-            } catch {
-                guard !Task.isCancelled else { return }
-                errorMessage = PortainerDashboardErrorMessage.message(for: error)
-            }
-            loading = false
+            await state.load(discover: discover)
         }
     }
 }
