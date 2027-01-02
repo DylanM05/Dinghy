@@ -18,6 +18,16 @@ public struct PortainerInventoryClient: Sendable {
     private let address: ServerAddress
     private let get: @Sendable (URL) async throws -> Data
 
+    /// Creates an authenticated client using the isolated HTTPS inventory transport.
+    public init(address: ServerAddress, credentials: ServerCredentials) throws {
+        try self.init(address: address, credentials: credentials, configuration: nil)
+    }
+
+    init(address: ServerAddress, credentials: ServerCredentials, configuration: URLSessionConfiguration?) throws {
+        let transport = PortainerInventoryTransport(address: address, configuration: configuration)
+        try self.init(http: transport.data(for:), address: address, credentials: credentials)
+    }
+
     public init(address: ServerAddress, get: @escaping @Sendable (URL) async throws -> Data) {
         self.address = address
         self.get = get
