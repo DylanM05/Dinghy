@@ -6,6 +6,8 @@ The decoder preserves labels, derives Compose stack and service names, maps stat
 
 `ContainerInventory.search(_:query:)` filters supplied containers by name, image, or Compose stack name using case-insensitive matching. An empty query returns the supplied inventory. Search is local and makes no network requests.
 
-The welcome screen links to a read-only demo dashboard with sample containers. It supports the same search and displays container state and health without connecting to a server.
+Open **Explore demo** on the welcome screen to search sample containers offline. Each row shows the container’s state and health. A warning symbol and a short explanation identify faults.
+
+`ContainerSummary.isFault` flags dead or restarting containers, unhealthy running containers, and containers that exited with a nonzero code. For example, `Exited (1)` triggers a warning. A zero, missing, or malformed exit code leaves the warning off. `faultReason` returns the explanation or `nil`.
 
 ![Demo dashboard with six sample containers](demo-dashboard.png)

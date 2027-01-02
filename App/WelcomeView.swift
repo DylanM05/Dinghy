@@ -47,7 +47,7 @@ private struct DemoDashboardView: View {
 
     private static let containers: [ContainerSummary] = [
         .init(id: "demo-jellyfin", name: "jellyfin", image: "jellyfin/jellyfin:10.10.3", state: .running, health: .healthy, stackName: "media-stack"),
-        .init(id: "demo-bazarr", name: "bazarr", image: "lscr.io/linuxserver/bazarr:latest", state: .exited, stackName: "media-stack"),
+        .init(id: "demo-bazarr", name: "bazarr", image: "lscr.io/linuxserver/bazarr:latest", state: .exited, statusText: "Exited (1) 5 minutes ago", stackName: "media-stack"),
         .init(id: "demo-grafana", name: "grafana", image: "grafana/grafana:11.3", state: .running, health: .healthy, stackName: "monitoring"),
         .init(id: "demo-uptime", name: "uptime-kuma", image: "louislam/uptime-kuma:1", state: .running, health: .unhealthy, stackName: "monitoring"),
         .init(id: "demo-zigbee", name: "zigbee2mqtt", image: "koenkk/zigbee2mqtt:latest", state: .restarting, health: .unhealthy, stackName: "home-automation"),
@@ -63,6 +63,15 @@ private struct DemoDashboardView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(container.name).font(.headline)
                             Text(container.image).font(.subheadline).foregroundStyle(.secondary)
+                            if let reason = container.faultReason {
+                                Label {
+                                    Text("Fault: \(reason)")
+                                } icon: {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                        .foregroundStyle(.orange)
+                                }
+                                .font(.caption)
+                            }
                             Text("\(container.state.displayName) · Health: \(container.health == .none ? "Not available" : container.health.rawValue.capitalized)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)

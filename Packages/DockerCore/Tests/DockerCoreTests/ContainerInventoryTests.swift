@@ -65,3 +65,33 @@ func malformedInventoryFails(_ fixture: String) {
     #expect(ContainerInventory.search(containers, query: "MEDIA").map(\.id) == ["1", "3"])
     #expect(ContainerInventory.search(containers, query: "missing").isEmpty)
 }
+
+@Test(arguments: [
+    (ContainerState.dead, ContainerHealth.none, "", true),
+    (.restarting, .none, "", true),
+    (.running, .unhealthy, "", true),
+    (.running, .healthy, "", false),
+    (.paused, .unhealthy, "", false),
+    (.created, .unhealthy, "", false),
+    (.removing, .unhealthy, "", false),
+    (.unknown, .unhealthy, "", false),
+    (.exited, .none, "Exited (1) 2 minutes ago", true),
+    (.exited, .none, "exited (-1)", true),
+    (.exited, .unhealthy, "Exited (0)", false),
+    (.exited, .none, "Exited (abc)", false),
+    (.exited, .none, "Exited (999999999999999999999999)", false),
+    (.exited, .none, "prefix Exited (1)", false),
+    (.exited, .none, "", false)
+])
+func classifiesFaults(state: ContainerState, health: ContainerHealth, status: String, expected: Bool) {
+    let container = ContainerSummary(id: "test", name: "test", image: "test", state: state, health: health, statusText: status)
+    #expect(container.isFault == expected)
+    #expect((container.faultReason != nil) == expected)
+}
+
+@Test func decodedExitCodeFaultHasReason() throws {
+    let data = Data(#"[{"Id":"failed","State":"exited","Status":"Exited (137) 2 minutes ago"}]"#.utf8)
+    let container = try #require(ContainerInventory.decode(from: data).first)
+    #expect(container.isFault)
+    #expect(container.faultReason == "Exited with code 137")
+}
