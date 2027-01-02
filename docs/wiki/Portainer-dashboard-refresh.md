@@ -9,4 +9,10 @@ The result keeps the discovery list and any note about skipped Edge environments
 
 Transport errors, decoding failures and cancellation propagate to the caller.
 
-The welcome screen also offers a read-only Portainer connection. Enter an HTTPS address and API key, then tap Connect. The key is held only in memory for the session and is cleared when the address changes or the dashboard is closed. The dashboard displays the selected environment, any skipped Edge note, and either its containers or an explanation when no supported environment is available. Failures show fixed messages without server response details; Retry starts a new refresh. Leaving the dashboard cancels its refresh.
+## Connect from the app
+
+Choose **Connect to Portainer** on the welcome screen. Enter the HTTPS address and API key, then tap **Connect**. Dinghy keeps the key in memory for this session. Changing the address clears the key field. Return to the form to end the session.
+
+The dashboard shows the first supported environment and its containers. Search by name, image, or stack. Tap **Refresh** to reload the list. If a request fails, tap **Retry** or go back to change the connection details. Leaving the dashboard cancels the request.
+
+![Portainer dashboard with sample containers](portainer-dashboard.png)

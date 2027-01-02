@@ -29,7 +29,7 @@ struct WelcomeView: View {
                     NavigationLink("Explore demo") {
                         DemoDashboardView()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
 
                     if let buildInfo {
                         Text("Version \(buildInfo.version) (\(buildInfo.build))")
@@ -137,13 +137,14 @@ private struct PortainerConnectionView: View {
                 Text(errorMessage).foregroundStyle(.red)
             }
             Button("Connect") {
-                guard let serverAddress = ServerAddress(address), serverAddress.url.scheme?.lowercased() == "https" else {
+                guard let serverAddress = ServerAddress(address) else {
                     errorMessage = "Enter a valid HTTPS address."
                     return
                 }
                 do {
                     client = try PortainerInventoryClient(address: serverAddress, credentials: ServerCredentials(apiKey: apiKey))
                     errorMessage = nil
+                    apiKey = ""
                     showingDashboard = true
                 } catch {
                     errorMessage = PortainerDashboardErrorMessage.message(for: error)
@@ -156,17 +157,8 @@ private struct PortainerConnectionView: View {
                 PortainerDashboardView(client: client)
             }
         }
-        .onDisappear {
-            if !showingDashboard {
-                apiKey = ""
-                client = nil
-            }
-        }
         .onChange(of: showingDashboard) { _, showing in
-            if !showing {
-                apiKey = ""
-                client = nil
-            }
+            if !showing { client = nil }
         }
     }
 }
@@ -217,6 +209,11 @@ private struct PortainerDashboardView: View {
         }
         .searchable(text: $query, prompt: "Search name, image, or stack")
         .navigationTitle("Portainer")
+        .toolbar {
+            if result != nil {
+                Button("Refresh", systemImage: "arrow.clockwise") { requestID += 1 }
+            }
+        }
         .task(id: requestID) {
             result = nil
             errorMessage = nil
