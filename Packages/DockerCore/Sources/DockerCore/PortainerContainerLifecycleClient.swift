@@ -19,7 +19,6 @@ public enum ContainerLifecycleError: Error, Equatable, Sendable {
 /// Performs one explicitly selected lifecycle action through Portainer's Docker proxy.
 public struct PortainerContainerLifecycleClient: Sendable {
     private let address: ServerAddress
-    private let apiKey: String
     private let http: @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
     public init(address: ServerAddress, credentials: ServerCredentials) throws {
@@ -28,18 +27,10 @@ public struct PortainerContainerLifecycleClient: Sendable {
     }
 
     /// The injected transport must enforce TLS and reject redirects.
-    public init(address: ServerAddress, credentials: ServerCredentials,
-                http: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse)) throws {
-        guard address.url.scheme?.lowercased() == "https" else {
-            throw PortainerInventoryConfigurationError.insecureAddress
-        }
-        guard let key = credentials.apiKey, !key.isEmpty,
-              key.utf8.allSatisfy({ (0x21...0x7e).contains($0) }) else {
-            throw PortainerInventoryConfigurationError.invalidAPIKey
-        }
+    init(address: ServerAddress, credentials: ServerCredentials,
+         http: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse)) throws {
         self.address = address
-        self.apiKey = key
-        self.http = http
+        self.http = try authenticatedPortainerHTTP(address: address, credentials: credentials, http: http)
     }
 
     public func performAction(_ action: ContainerLifecycleAction, in environment: PortainerEnvironment,
@@ -60,7 +51,6 @@ public struct PortainerContainerLifecycleClient: Sendable {
         }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
-        request.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
         do {
             let (_, response) = try await http(request)
             guard !Task.isCancelled, let response = response as? HTTPURLResponse else {

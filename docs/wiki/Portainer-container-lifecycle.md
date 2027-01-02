@@ -1,5 +1,7 @@
-# Portainer container lifecycle
+# Portainer container commands
 
-`PortainerContainerLifecycleClient` sends a single authenticated HTTPS POST through the Portainer Docker proxy for start, stop, restart, pause, or unpause. Stop and restart use a 10-second timeout. It requires a positive environment ID and a full 64-character lowercase hexadecimal container ID. The production session uses isolated configuration and rejects redirects; the inventory transport remains GET-only.
+DockerCore can start, stop, restart, pause or unpause one container through Portainer. Use a positive environment ID and the full 64-character lowercase hexadecimal container ID. Stop and restart allow ten seconds for graceful shutdown.
 
-A 204 means completed; 304 means unchanged only for start and stop. After dispatch, cancellation, transport failures, and any other response leave the outcome unknown. Check container state before deciding whether to try again; the client never automatically retries. Errors do not include response bodies or underlying transport details. Injected transports must enforce HTTPS and reject redirects.
+The client sends one authenticated HTTPS POST and rejects redirects. HTTP 204 confirms completion. For start and stop, HTTP 304 means the container was already in the requested state.
+
+If the response is lost or unexpected, the client reports an unknown outcome. It also does this if you cancel after dispatch. Check the container state before trying again. The client does not retry commands automatically.

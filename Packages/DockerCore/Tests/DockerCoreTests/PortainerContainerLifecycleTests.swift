@@ -17,6 +17,7 @@ private let lifecycleEnvironment = PortainerEnvironment(id: "42", name: "test", 
             #expect(request.httpBody == nil && request.httpBodyStream == nil)
             return (Data(), HTTPURLResponse(url: request.url!, statusCode: 204, httpVersion: nil, headerFields: nil)!)
         }
+        #expect(!String(reflecting: client).contains("test-key"))
         #expect(try await client.performAction(action, in: lifecycleEnvironment, containerID: lifecycleID) == .completed)
     }
 }

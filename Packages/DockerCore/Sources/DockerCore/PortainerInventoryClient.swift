@@ -66,18 +66,8 @@ public struct PortainerInventoryClient: Sendable {
         address: ServerAddress,
         credentials: ServerCredentials
     ) throws {
-        guard address.url.scheme?.lowercased() == "https" else {
-            throw PortainerInventoryConfigurationError.insecureAddress
-        }
-        guard let apiKey = credentials.apiKey, !apiKey.isEmpty,
-              apiKey.utf8.allSatisfy({ (0x21...0x7e).contains($0) }) else {
-            throw PortainerInventoryConfigurationError.invalidAPIKey
-        }
-        self.init(http: { request in
-            var authenticatedRequest = request
-            authenticatedRequest.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
-            return try await http(authenticatedRequest)
-        }, address: address)
+        self.init(http: try authenticatedPortainerHTTP(address: address, credentials: credentials, http: http),
+                  address: address)
     }
 
     public func discoverEnvironments() async throws -> PortainerEnvironmentDiscovery {
@@ -116,5 +106,24 @@ public struct PortainerInventoryClient: Sendable {
         let data = try await get(url)
         try Task.checkCancellation()
         return data
+    }
+}
+
+func authenticatedPortainerHTTP(
+    address: ServerAddress,
+    credentials: ServerCredentials,
+    http: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse)
+) throws -> @Sendable (URLRequest) async throws -> (Data, URLResponse) {
+    guard address.url.scheme?.lowercased() == "https" else {
+        throw PortainerInventoryConfigurationError.insecureAddress
+    }
+    guard let apiKey = credentials.apiKey, !apiKey.isEmpty,
+          apiKey.utf8.allSatisfy({ (0x21...0x7e).contains($0) }) else {
+        throw PortainerInventoryConfigurationError.invalidAPIKey
+    }
+    return { request in
+        var authenticatedRequest = request
+        authenticatedRequest.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
+        return try await http(authenticatedRequest)
     }
 }
