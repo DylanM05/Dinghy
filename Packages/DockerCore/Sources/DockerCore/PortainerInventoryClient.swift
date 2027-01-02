@@ -99,7 +99,7 @@ public struct PortainerInventoryClient: Sendable {
               containerID.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
             throw PortainerContainerPathError.invalidContainerID
         }
-        guard resource == "stats" || resource == "logs" else {
+        guard resource == "stats" || resource == "logs" || resource == "json" else {
             throw PortainerContainerPathError.invalidResource
         }
         let url = address.url.appendingPathComponent("api/endpoints")
@@ -107,8 +107,7 @@ public struct PortainerInventoryClient: Sendable {
             .appendingPathComponent("docker/containers")
             .appendingPathComponent(containerID)
             .appendingPathComponent(resource)
-            .appending(queryItems: query)
-        return try await fetch(url)
+        return try await fetch(query.isEmpty ? url : url.appending(queryItems: query))
     }
 
     private func fetch(_ url: URL) async throws -> Data {
