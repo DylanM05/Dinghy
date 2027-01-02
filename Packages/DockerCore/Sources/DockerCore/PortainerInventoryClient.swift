@@ -8,6 +8,11 @@ public enum PortainerInventoryHTTPError: Error, Equatable, Sendable {
     case serverError(statusCode: Int)
 }
 
+public enum PortainerInventoryConfigurationError: Error, Equatable, Sendable {
+    case insecureAddress
+    case invalidAPIKey
+}
+
 /// Reads Portainer inventory using a caller-provided, authenticated GET transport.
 public struct PortainerInventoryClient: Sendable {
     private let address: ServerAddress
@@ -38,6 +43,26 @@ public struct PortainerInventoryClient: Sendable {
             default: throw PortainerInventoryHTTPError.serverError(statusCode: response.statusCode)
             }
         })
+    }
+
+    /// The transport must enforce TLS and prevent automatic redirects.
+    public init(
+        http: @escaping @Sendable (URLRequest) async throws -> (Data, URLResponse),
+        address: ServerAddress,
+        credentials: ServerCredentials
+    ) throws {
+        guard address.url.scheme?.lowercased() == "https" else {
+            throw PortainerInventoryConfigurationError.insecureAddress
+        }
+        guard let apiKey = credentials.apiKey, !apiKey.isEmpty,
+              apiKey.utf8.allSatisfy({ (0x21...0x7e).contains($0) }) else {
+            throw PortainerInventoryConfigurationError.invalidAPIKey
+        }
+        self.init(http: { request in
+            var authenticatedRequest = request
+            authenticatedRequest.setValue(apiKey, forHTTPHeaderField: "X-API-Key")
+            return try await http(authenticatedRequest)
+        }, address: address)
     }
 
     public func discoverEnvironments() async throws -> PortainerEnvironmentDiscovery {

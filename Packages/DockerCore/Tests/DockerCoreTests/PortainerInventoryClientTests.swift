@@ -122,3 +122,58 @@ import Testing
     let task = Task { try await cancelled.discoverEnvironments() }
     await #expect(throws: CancellationError.self) { try await task.value }
 }
+
+@Test func portainerAPIKeyAuthenticatesBothRoutes() async throws {
+    let address = try #require(ServerAddress("https://example.com/proxy"))
+    let credentials = ServerCredentials(apiKey: "ptr_synthetic-key", password: "unused", customHeaders: ["Authorization": "unused"])
+    let client = try PortainerInventoryClient(http: { request in
+        #expect(request.httpMethod == "GET")
+        #expect(request.value(forHTTPHeaderField: "X-API-Key") == "ptr_synthetic-key")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
+        let url = try #require(request.url)
+        let body: String
+        switch url.absoluteString {
+        case "https://example.com/proxy/api/endpoints":
+            body = #"[{"Id":42,"Name":"Local","Type":1,"Status":1}]"#
+        case "https://example.com/proxy/api/endpoints/42/docker/containers/json?all=1":
+            body = #"[{"Id":"abc","Names":["/web"],"State":"running"}]"#
+        default: throw URLError(.badURL)
+        }
+        return (Data(body.utf8), HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }, address: address, credentials: credentials)
+    let environment = try #require(try await client.discoverEnvironments().environments.first)
+    #expect(try await client.containers(in: environment).map(\.name) == ["web"])
+}
+
+@Test func portainerAPIKeyRejectsInvalidConfiguration() throws {
+    let https = try #require(ServerAddress("https://example.com"))
+    let http = try #require(ServerAddress("http://example.com"))
+    let transport: @Sendable (URLRequest) async throws -> (Data, URLResponse) = { _ in
+        Issue.record("Transport must not run")
+        throw URLError(.badURL)
+    }
+    #expect(throws: PortainerInventoryConfigurationError.insecureAddress) {
+        try PortainerInventoryClient(http: transport, address: http, credentials: ServerCredentials(apiKey: "fixture"))
+    }
+    for key: String? in [nil, "", " ", " key", "key\nvalue", "key\rvalue", "key\tvalue", "kéy", "key\u{7f}"] {
+        #expect(throws: PortainerInventoryConfigurationError.invalidAPIKey) {
+            try PortainerInventoryClient(http: transport, address: https, credentials: ServerCredentials(apiKey: key))
+        }
+    }
+}
+
+@Test func portainerAPIKeyUsesHTTPStatusValidation() async throws {
+    let address = try #require(ServerAddress("https://example.com"))
+    for status in [302, 401, 403, 500] {
+        let client = try PortainerInventoryClient(http: { request in
+            #expect(request.value(forHTTPHeaderField: "X-API-Key") == "synthetic-key")
+            return (Data(), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }, address: address, credentials: ServerCredentials(apiKey: "synthetic-key"))
+        let expected: PortainerInventoryHTTPError = switch status {
+        case 302: .redirect(statusCode: status)
+        case 401, 403: .authenticationFailed(statusCode: status)
+        default: .serverError(statusCode: status)
+        }
+        await #expect(throws: expected) { try await client.discoverEnvironments() }
+    }
+}
