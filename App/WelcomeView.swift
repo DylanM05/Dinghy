@@ -64,9 +64,13 @@ private struct DemoDashboardView: View {
                             Text(container.name).font(.headline)
                             Text(container.image).font(.subheadline).foregroundStyle(.secondary)
                             if let reason = container.faultReason {
-                                Label("Fault: \(reason)", systemImage: "exclamationmark.triangle.fill")
-                                    .font(.caption)
-                                    .foregroundStyle(.orange)
+                                Label {
+                                    Text("Fault: \(reason)")
+                                } icon: {
+                                    Image(systemName: "exclamationmark.triangle.fill")
+                                        .foregroundStyle(.orange)
+                                }
+                                .font(.caption)
                             }
                             Text("\(container.state.displayName) · Health: \(container.health == .none ? "Not available" : container.health.rawValue.capitalized)")
                                 .font(.caption)
