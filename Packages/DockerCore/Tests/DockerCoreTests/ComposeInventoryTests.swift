@@ -17,20 +17,22 @@ import Testing
     let result = ComposeInventory.group(containers: decoded)
     #expect(result.projects.map(\.name) == ["Alpha", "site", "Stopped"])
     #expect(result.projects.map(\.status) == [.running, .partial, .stopped])
+    try #require(result.projects.count == 3)
     #expect(result.projects[1].containers.map(\.id) == ["2", "1"])
     #expect(result.projects[1].composeFileName == "compose.yaml")
     #expect(result.projects[1].projectPath == "/srv/site")
     #expect(result.standalone.map(\.id) == ["5", "4"])
 }
 
-@Test func groupingKeepsFirstSpellingAndUsesFirstSortedNonemptyLabels() {
+@Test func groupingKeepsFirstSpellingAndUsesFirstSortedNonemptyLabels() throws {
     let members = [
         ContainerSummary(id: "1", name: "z", image: "", state: .running, stackName: "SITE", labels: ["com.docker.compose.project.config_files": "/z/second.yml", "com.docker.compose.project.working_dir": "/z"]),
         ContainerSummary(id: "2", name: "a", image: "", state: .running, stackName: "site", labels: ["com.docker.compose.project.config_files": "/a/first.yml,/a/override.yml", "com.docker.compose.project.working_dir": ""]),
         ContainerSummary(id: "3", name: "A", image: "", state: .running, stackName: "Site")
     ]
     let result = ComposeInventory.group(containers: members)
-    #expect(result.projects.count == 1)
+    try #require(result.projects.count == 1)
+    #expect(result.projects[0].id == "site")
     #expect(result.projects[0].name == "SITE")
     #expect(result.projects[0].containers.map(\.id) == ["2", "3", "1"])
     #expect(result.projects[0].composeFileName == "first.yml")
