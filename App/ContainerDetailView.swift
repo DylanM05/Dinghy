@@ -48,11 +48,14 @@ struct ContainerDetailView: View {
     private var metrics: some View {
         ActivitySnapshot(title: "Metrics", container: container.name, source: source) { [source, container] in
             switch source {
-            case .demo: return DemoActivity.metrics
+            case .demo: return ContainerMetricsSnapshot(stats: DemoActivity.metrics(at: Date()))
             case .connected(let client, let environment):
-                return try await client.fetchStats(in: environment, containerID: container.id)
+                return ContainerMetricsSnapshot(stats: try await client.fetchStats(in: environment, containerID: container.id))
             }
-        } content: { stats in
+        } combine: { previous, current in
+            ContainerMetricsSnapshot(stats: current.stats, previous: previous)
+        } content: { snapshot in
+            let stats = snapshot.stats
             Section("Snapshot") {
                 LabeledContent("Captured", value: stats.capturedAt.formatted())
                 LabeledContent("CPU", value: stats.cpuPercent.map {
@@ -60,6 +63,17 @@ struct ContainerDetailView: View {
                 } ?? "Not available")
                 LabeledContent("Memory usage", value: bytes(stats.memoryUsageBytes))
                 LabeledContent("Memory limit", value: stats.memoryLimitBytes == 0 ? "Not available" : bytes(stats.memoryLimitBytes))
+            }
+            Section("Transfer rates") {
+                if let rates = snapshot.rates {
+                    LabeledContent("Network received", value: rate(rates.networkRxPerSecond))
+                    LabeledContent("Network sent", value: rate(rates.networkTxPerSecond))
+                    LabeledContent("Disk read", value: rate(rates.blockReadPerSecond))
+                    LabeledContent("Disk written", value: rate(rates.blockWritePerSecond))
+                } else {
+                    Text("Refresh to calculate rates between samples.")
+                        .foregroundStyle(.secondary)
+                }
             }
             Section("Cumulative I/O") {
                 LabeledContent("Network received", value: bytes(stats.networkRxBytes))
@@ -74,6 +88,12 @@ struct ContainerDetailView: View {
         guard let value else { return "Not available" }
         guard let count = Int64(exactly: value) else { return "\(value.formatted()) bytes" }
         return ByteCountFormatter.string(fromByteCount: count, countStyle: .binary)
+    }
+
+    private func rate(_ value: Double?) -> String {
+        guard let value, value.isFinite, value >= 0 else { return "Not available" }
+        guard value < Double(Int64.max) else { return "\(value.formatted()) bytes/s" }
+        return "\(ByteCountFormatter.string(fromByteCount: Int64(value), countStyle: .binary))/s"
     }
 
     private var logs: some View {
@@ -109,6 +129,7 @@ private struct ActivitySnapshot<Value: Sendable, Content: View>: View {
     let container: String
     let source: ContainerActivitySource
     let fetch: @Sendable () async throws -> Value
+    var combine: (Value?, Value) -> Value = { _, value in value }
     @ViewBuilder let content: (Value) -> Content
     @State private var state = ActivityLoadState<Value>()
     @State private var request = 0
@@ -132,7 +153,7 @@ private struct ActivitySnapshot<Value: Sendable, Content: View>: View {
             Button("Refresh", systemImage: "arrow.clockwise") { request += 1 }
                 .disabled(state.loading)
         }
-        .task(id: request) { await state.load(fetch) }
+        .task(id: request) { await state.load(fetch, combine: combine) }
         .onDisappear { state.cancel() }
     }
 }

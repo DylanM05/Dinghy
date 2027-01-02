@@ -4,7 +4,7 @@ Open a container from the dashboard or search results. Under **Activity**, choos
 
 ## Metrics
 
-Check the capture time, CPU usage, memory usage and memory limit. Network and disk totals show cumulative bytes. A missing counter appears as **Not available**.
+Check the capture time, CPU usage, memory usage and memory limit. Network and disk totals show cumulative bytes. Tap **Refresh** after the first sample to see network and disk transfer rates in bytes per second, calculated between successful captures. Rates appear as **Not available** when a counter is missing or has reset. The cumulative totals remain visible; a missing total also appears as **Not available**. Demo refreshes use synthetic samples to illustrate rates.
 
 ![Sample metrics for jellyfin](container-metrics.png)
 

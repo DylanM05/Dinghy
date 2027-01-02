@@ -10,7 +10,8 @@ public final class ActivityLoadState<Value: Sendable> {
 
     public init() {}
 
-    public func load(_ fetch: @Sendable () async throws -> Value) async {
+    public func load(_ fetch: @Sendable () async throws -> Value,
+                     combine: (Value?, Value) -> Value = { _, value in value }) async {
         guard !Task.isCancelled else { return }
         generation += 1
         let request = generation
@@ -21,7 +22,7 @@ public final class ActivityLoadState<Value: Sendable> {
             let result = try await fetch()
             try Task.checkCancellation()
             guard generation == request else { return }
-            value = result
+            value = combine(value, result)
         } catch {
             guard generation == request, !Task.isCancelled, !(error is CancellationError) else { return }
             failed = true
