@@ -8,6 +8,11 @@ public enum PortainerInventoryHTTPError: Error, Equatable, Sendable {
     case serverError(statusCode: Int)
 }
 
+public enum PortainerContainerPathError: Error, Equatable, Sendable {
+    case invalidContainerID
+    case invalidResource
+}
+
 public enum PortainerInventoryConfigurationError: Error, Equatable, Sendable {
     case insecureAddress
     case invalidAPIKey
@@ -87,6 +92,23 @@ public struct PortainerInventoryClient: Sendable {
             .appendingPathComponent("docker/containers/json")
             .appending(queryItems: [URLQueryItem(name: "all", value: "1")])
         return try ContainerInventory.decode(from: await fetch(url))
+    }
+
+    func containerData(in environment: PortainerEnvironment, containerID: String, resource: String, query: [URLQueryItem]) async throws -> Data {
+        guard !containerID.isEmpty, containerID.utf8.count <= 64,
+              containerID.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
+            throw PortainerContainerPathError.invalidContainerID
+        }
+        guard resource == "stats" || resource == "logs" else {
+            throw PortainerContainerPathError.invalidResource
+        }
+        let url = address.url.appendingPathComponent("api/endpoints")
+            .appendingPathComponent(environment.id)
+            .appendingPathComponent("docker/containers")
+            .appendingPathComponent(containerID)
+            .appendingPathComponent(resource)
+            .appending(queryItems: query)
+        return try await fetch(url)
     }
 
     private func fetch(_ url: URL) async throws -> Data {

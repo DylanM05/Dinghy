@@ -1,0 +1,5 @@
+# Portainer container stats
+
+Call `fetchStats(in:containerID:)` on `PortainerInventoryClient` with a discovered environment and a Docker container ID. The client performs one read-only GET through the existing Portainer transport at `api/endpoints/{environment}/docker/containers/{id}/stats?stream=0`, preserving any proxy prefix. IDs must contain 1–64 lowercase hexadecimal characters. Invalid IDs fail before transport. Transport, HTTP, cancellation and JSON decoding errors propagate.
+
+The snapshot reports CPU percentage from Docker's current and previous CPU counters, using online CPU count or the per-CPU array count. Invalid or missing deltas yield nil. Memory usage subtracts `inactive_file`, falling back to `cache`; if cache exceeds usage, it keeps usage. An absent memory limit is represented by zero. Network and block I/O are cumulative byte counters; each total is nil when its inputs are absent, incomplete, or overflow. Block operations are matched case-insensitively. `capturedAt` records the local time the response was decoded.
