@@ -89,6 +89,7 @@ private func decodeContainerLogs(_ data: Data, limit: Int) throws -> [ContainerL
             offset += length
         }
     } else {
+        guard !bytes.contains(0) else { throw ContainerLogsError.malformedResponse }
         try append(bytes[...], .combined)
     }
     // A stream's last partial line can precede complete lines on the other stream.
@@ -108,7 +109,8 @@ private func decodeContainerLogs(_ data: Data, limit: Int) throws -> [ContainerL
 private func redactLog(_ text: String) -> String {
     // Remove terminal escapes before matching, so color codes cannot hide a key or value.
     let ansi = #"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|[ -/]*[0-~]|.)"#
-    let clean = text.replacingOccurrences(of: ansi, with: "", options: .regularExpression)
+    let normalized = text.replacingOccurrences(of: "\u{9B}", with: "\u{1B}[")
+    let clean = normalized.replacingOccurrences(of: ansi, with: "", options: .regularExpression)
     // A truncated or empty field can obscure where the next credential starts.
     let pattern = #"(?is)(\b(?:authorization|(?:x[-_])?api[-_ ]?key|(?:access[-_ ]?|refresh[-_ ]?)?token|password|passwd)\b[\"']?\s*[:=]\s*).*"#
     return clean.replacingOccurrences(of: pattern, with: "$1[REDACTED]", options: .regularExpression)

@@ -35,7 +35,7 @@ private func frame(_ stream: UInt8, _ text: String) -> Data {
 @Test func recentLogsRejectsMalformedAndOversizeAndHidesErrors() async throws {
     let environment = try logsEnvironment()
     let address = ServerAddress("https://example.com")!
-    for body in [Data([1, 0, 0]), Data([1, 0, 0, 0, 0, 0, 0, 4, 65]), frame(1, "ok\n") + Data([3, 0, 0, 0, 0, 0, 0, 0]), Data([3, 0, 0, 0, 0, 0, 0, 0])] {
+    for body in [Data([1, 0, 1, 0, 0, 0, 0, 3, 111, 107, 10]), Data([1, 0, 0]), Data([1, 0, 0, 0, 0, 0, 0, 4, 65]), frame(1, "ok\n") + Data([3, 0, 0, 0, 0, 0, 0, 0]), Data([3, 0, 0, 0, 0, 0, 0, 0])] {
         let client = PortainerInventoryClient(address: address) { _ in body }
         await #expect(throws: ContainerLogsError.malformedResponse) { try await client.fetchRecentLogs(in: environment, containerID: "a") }
     }
@@ -82,8 +82,8 @@ private func frame(_ stream: UInt8, _ text: String) -> Data {
 
 @Test func recentLogsRecognizeTTYControlsAndCharacterSetEscapes() async throws {
     let client = PortainerInventoryClient(address: ServerAddress("https://example.com")!) { _ in
-        Data("\u{1}plain\npass\u{1b}(Bword=example".utf8)
+        Data("\u{1}plain\npass\u{1b}(Bword=example\npass\u{9b}31mword=example".utf8)
     }
     let lines = try await client.fetchRecentLogs(in: logsEnvironment(), containerID: "abc")
-    #expect(lines.map(\.text) == ["\u{1}plain", "password=[REDACTED]"])
+    #expect(lines.map(\.text) == ["\u{1}plain", "password=[REDACTED]", "password=[REDACTED]"])
 }
