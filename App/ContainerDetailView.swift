@@ -69,14 +69,10 @@ struct ContainerDetailView: View {
                     }
                 }
             }
-            if let exit = inspection.exitInformation(for: container.state), exit.code != nil || exit.oomKilled != nil {
-                Section {
+            if let exit = inspection.exitInformation {
+                Section("Last reported exit") {
                     if let code = exit.code { LabeledContent("Exit code", value: String(code)) }
                     if let killed = exit.oomKilled { LabeledContent("Out of memory", value: killed ? "Yes" : "No") }
-                } header: {
-                    Text("Last reported exit")
-                } footer: {
-                    Text("Based on the container state when this screen was opened.")
                 }
             }
         }

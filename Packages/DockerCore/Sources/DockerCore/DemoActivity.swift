@@ -32,7 +32,7 @@ public enum DemoActivity {
     public static let inspection = ContainerInspection(
         restartPolicy: "unless-stopped", isTTY: false, networkNames: ["media"],
         mountDestinations: ["/config", "/media"], memoryLimitBytes: 1_073_741_824,
-        exitCode: 1, oomKilled: false
+        exitCode: nil, oomKilled: nil, state: .running
     )
 
     public static let logs = [
