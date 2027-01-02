@@ -10,4 +10,4 @@ Open **Explore demo** on the welcome screen to search sample containers offline.
 
 `ContainerSummary.isFault` flags dead or restarting containers, unhealthy running containers, and containers that exited with a nonzero code. For example, `Exited (1)` triggers a warning. A zero, missing, or malformed exit code leaves the warning off. `faultReason` returns the explanation or `nil`.
 
-![Demo dashboard with six sample containers](demo-dashboard.png)
+![Demo dashboard grouped by Compose project](demo-dashboard.png)
