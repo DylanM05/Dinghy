@@ -8,4 +8,4 @@ A project is running if all members run, stopped if none run, and partial otherw
 
 The Portainer and demo dashboards show each project’s status above its containers. Containers without a project appear under **Standalone**. Search shows matching containers in a single list. Clear the search to see the groups again.
 
-If a refresh fails, the dashboard keeps the last successful groups. Switching environments clears them while the new inventory loads.
+If a Portainer refresh fails, the dashboard keeps the last successful groups for the same environment only. Switching environments clears them while the new inventory loads.
