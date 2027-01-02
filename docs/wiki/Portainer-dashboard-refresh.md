@@ -13,6 +13,6 @@ Transport errors, decoding failures and cancellation propagate to the caller.
 
 Choose **Connect to Portainer** on the welcome screen. Enter the HTTPS address and API key, then tap **Connect**. Dinghy keeps the key in memory for this session. Changing the address clears the key field. Return to the form to end the session.
 
-The dashboard shows the first supported environment and its containers. Search by name, image, or stack. Tap **Refresh** to reload the list. If a request fails, tap **Retry** or go back to change the connection details. Leaving the dashboard cancels the request.
+The dashboard shows the first supported environment and its containers. Search by name, image, or stack. Tap **Refresh** to reload the list. If a refresh fails, the previous list stays visible with its timestamp. To try again, tap **Retry** or go back to change the connection details. Leaving the dashboard cancels the request.
 
 ![Portainer dashboard with sample containers](portainer-dashboard.png)

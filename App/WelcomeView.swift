@@ -167,11 +167,25 @@ private struct PortainerDashboardView: View {
     let client: PortainerInventoryClient
     @State private var result: PortainerDashboardRefresh?
     @State private var errorMessage: String?
+    @State private var lastSuccess: Date?
+    @State private var loading = true
     @State private var requestID = 0
     @State private var query = ""
 
     var body: some View {
         List {
+            if loading {
+                ProgressView(result == nil ? "Loading dashboard" : "Refreshing dashboard")
+            } else if let errorMessage {
+                Section {
+                    Text(errorMessage)
+                    if let lastSuccess {
+                        Text("Showing data from \(lastSuccess.formatted())")
+                            .foregroundStyle(.secondary)
+                    }
+                    Button("Retry") { requestID += 1 }
+                }
+            }
             if let result {
                 if let environment = result.selectedEnvironment {
                     Section("Environment") {
@@ -198,33 +212,28 @@ private struct PortainerDashboardView: View {
                 if let note = result.discovery.skippedNote {
                     Section { Text(note).font(.footnote).foregroundStyle(.secondary) }
                 }
-            } else if let errorMessage {
-                Section {
-                    Text(errorMessage)
-                    Button("Retry") { requestID += 1 }
-                }
-            } else {
-                ProgressView("Loading dashboard")
             }
         }
         .searchable(text: $query, prompt: "Search name, image, or stack")
         .navigationTitle("Portainer")
         .toolbar {
-            if result != nil {
+            if !loading && result != nil && errorMessage == nil {
                 Button("Refresh", systemImage: "arrow.clockwise") { requestID += 1 }
             }
         }
         .task(id: requestID) {
-            result = nil
+            loading = true
             errorMessage = nil
             do {
                 let refreshed = try await client.refreshDashboard()
                 try Task.checkCancellation()
                 result = refreshed
+                lastSuccess = Date()
             } catch {
                 guard !Task.isCancelled else { return }
                 errorMessage = PortainerDashboardErrorMessage.message(for: error)
             }
+            loading = false
         }
     }
 }
