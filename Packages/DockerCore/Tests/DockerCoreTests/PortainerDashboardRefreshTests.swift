@@ -76,3 +76,16 @@ private let dashboardAddress = ServerAddress("https://example.com/proxy")!
         await #expect(throws: CancellationError.self) { try await task.value }
     }
 }
+
+@Test func dashboardErrorsNeverExposeUnderlyingDetails() {
+    let secret = "sensitive-api-key"
+    let errors: [any Error] = [
+        URLError(.badServerResponse, userInfo: [NSLocalizedDescriptionKey: secret]),
+        PortainerInventoryHTTPError.authenticationFailed(statusCode: 401),
+        PortainerInventoryConfigurationError.invalidAPIKey
+    ]
+    for error in errors {
+        #expect(!PortainerDashboardErrorMessage.message(for: error).contains(secret))
+    }
+    #expect(PortainerDashboardErrorMessage.message(for: errors[1]).contains("Authentication failed"))
+}
