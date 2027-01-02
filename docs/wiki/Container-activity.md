@@ -6,7 +6,7 @@ Open a container from the dashboard or search results. Under **Activity**, choos
 
 The first snapshot shows CPU usage, memory usage and limit, and cumulative network and disk totals. Tap **Refresh** to see average transfer rates between the last two successful samples. The demo uses simulated counters.
 
-A missing or reset counter shows **Not available** for that rate. Other rates and totals remain visible.
+A rate is unavailable when a counter is missing or lower than in the previous sample. Other rates and totals remain visible.
 
 ![Sample metrics for jellyfin](container-metrics.png)
 
