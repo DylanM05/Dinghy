@@ -4,7 +4,7 @@ Dinghy keeps profile metadata in UserDefaults and credentials in Keychain. Keep 
 
 ## Saving and deleting profiles
 
-`ServerStore` reads the original JSON format under `dinghy.servers.v1`, including profiles without an accepted certificate. It stores the active server UUID under `dinghy.activeServerId.v1`. Deleting the active server clears that selection. Selecting a deleted server throws `serverNotFound` and leaves the current selection unchanged.
+`ServerStore` reads the original JSON format under `dinghy.servers.v1`, including profiles without an accepted certificate. It stores the active server UUID under `dinghy.activeServerId.v1`. Deleting the active server clears that selection. Selecting an ID absent from the local profile list throws `serverNotFound` and leaves the current selection unchanged.
 
 A missing profile list starts empty. If the list is unreadable, `loadServers()` returns an empty list and connection checks fail. Saves and deletes throw before changing either store. The store encodes changes before updating Keychain and writes the profile list last.
 
@@ -22,4 +22,6 @@ A rename keeps the connection current. Changes to demo mode, credential revision
 
 ## Locking
 
-Share one store instance within the app. For cooperating processes, pass the same `credentialLockURL` to serialize profile edits, active selection writes, credential reads and token updates with an advisory file lock. This lock does not make UserDefaults and Keychain a single transaction.
+Share one store instance within the app. Use one writer process. A shared `credentialLockURL` serializes access to the code that edits profiles, writes selections and updates credentials. UserDefaults can still lag behind changes in another process. The lock cannot guarantee cross-process consistency or make Keychain and UserDefaults a single transaction.
+
+The store returns no active selection when it cannot find the selected profile in the local list.

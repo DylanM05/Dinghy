@@ -491,7 +491,8 @@ private struct StoreFixture {
         #expect(throws: (any Error).self) { try fixture.store.persistJWT("token", for: saved) }
 
         #expect((fixture.defaults.object(forKey: "dinghy.servers.v1") as? NSObject) == (invalidValue as? NSObject))
-        #expect(fixture.store.loadActiveServerId() == saved.id)
+        #expect(fixture.store.loadActiveServerId() == nil)
+        #expect(fixture.defaults.string(forKey: "dinghy.activeServerId.v1") == saved.id.uuidString)
         #expect(fixture.keychain.rawEntry(for: saved.id) == originalCredentials)
         #expect(fixture.keychain.counts() == (save: 0, load: 0, delete: 0))
     }
@@ -559,14 +560,15 @@ private struct StoreFixture {
     #expect(fixture.keychain.rawEntry(for: profile.id)?.jwtToken == "refreshed")
 }
 
-@Test func activeSelectionUsesSharedFileLockAcrossStores() throws {
+@Test func activeSelectionUsesSharedFileLockWithinProcess() throws {
     let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let lockURL = directory.appendingPathComponent("lock")
     let fixture = try StoreFixture(credentialLockURL: lockURL)
     defer { fixture.cleanup() }
-    let other = ServerStore(defaults: fixture.defaults, keychain: fixture.keychain, credentialLockURL: lockURL)
+    let secondDefaults = try #require(UserDefaults(suiteName: fixture.suiteName))
+    let other = ServerStore(defaults: secondDefaults, keychain: fixture.keychain, credentialLockURL: lockURL)
     let first = try fixture.store.saveServer(ServerProfile(name: "First", backendType: .portainer, baseURL: "https://first.example.com"), credentials: nil)
     let second = try fixture.store.saveServer(ServerProfile(name: "Second", backendType: .portainer, baseURL: "https://second.example.com"), credentials: nil)
     try fixture.store.saveActiveServerId(first.id)
@@ -589,4 +591,12 @@ private struct StoreFixture {
     defer { fixture.cleanup() }
     let demo = ServerProfile(name: "Demo", backendType: .demo, baseURL: "", isDemo: true)
     #expect(try fixture.store.saveServer(demo, credentials: nil) == demo)
+}
+
+@Test func ignoresSelectionWhenProfileIsNoLongerVisible() throws {
+    let fixture = try StoreFixture()
+    defer { fixture.cleanup() }
+    let id = UUID()
+    fixture.defaults.set(id.uuidString, forKey: "dinghy.activeServerId.v1")
+    #expect(fixture.store.loadActiveServerId() == nil)
 }

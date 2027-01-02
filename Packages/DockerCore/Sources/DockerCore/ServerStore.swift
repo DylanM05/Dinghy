@@ -125,8 +125,11 @@ public final class ServerStore: @unchecked Sendable {
     public func loadActiveServerId() -> UUID? {
         lock.lock()
         defer { lock.unlock() }
-        guard let raw = defaults.string(forKey: Keys.activeServerId) else { return nil }
-        return UUID(uuidString: raw)
+        guard let raw = defaults.string(forKey: Keys.activeServerId),
+              let id = UUID(uuidString: raw),
+              let servers = try? loadStoredServers(),
+              servers.contains(where: { $0.id == id }) else { return nil }
+        return id
     }
 
     public func saveActiveServerId(_ id: UUID?) throws {
