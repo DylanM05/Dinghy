@@ -16,6 +16,12 @@ public extension PortainerInventoryClient {
     func fetchStats(in environment: PortainerEnvironment, containerID: String) async throws -> ContainerStats {
         let data = try await containerData(in: environment, containerID: containerID, resource: "stats",
                                            query: [URLQueryItem(name: "stream", value: "0")])
+        return try ContainerStats(data: data, capturedAt: Date())
+    }
+}
+
+extension ContainerStats {
+    init(data: Data, capturedAt: Date) throws {
         let raw = try JSONDecoder().decode(RawStats.self, from: data)
         let cpu: Double? = {
             guard let total = raw.cpu_stats?.cpu_usage?.total_usage,
@@ -39,8 +45,8 @@ public extension PortainerInventoryClient {
             let values = matching.compactMap(\.value)
             return !matching.isEmpty && values.count == matching.count ? checkedSum(values) : nil
         }
-        return ContainerStats(cpuPercent: cpu, memoryUsageBytes: memory,
-                              memoryLimitBytes: raw.memory_stats?.limit ?? 0, capturedAt: Date(),
+        self.init(cpuPercent: cpu, memoryUsageBytes: memory,
+                              memoryLimitBytes: raw.memory_stats?.limit ?? 0, capturedAt: capturedAt,
                               networkRxBytes: network(\.rx_bytes), networkTxBytes: network(\.tx_bytes),
                               blockReadBytes: block("read"), blockWriteBytes: block("write"))
     }

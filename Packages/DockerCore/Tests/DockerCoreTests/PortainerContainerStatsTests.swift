@@ -18,13 +18,14 @@ private func statsEnvironment() throws -> PortainerEnvironment {
         #expect(url.absoluteString == "https://example.com/proxy/api/endpoints/42/docker/containers/abc123/stats?stream=0")
         return Data(fixture.utf8)
     }
-    let before = Date()
     let stats = try await client.fetchStats(in: statsEnvironment(), containerID: "abc123")
     #expect(stats.cpuPercent == 80)
     #expect(stats.memoryUsageBytes == 900 && stats.memoryLimitBytes == 2000)
     #expect(stats.networkRxBytes == 40 && stats.networkTxBytes == 60)
     #expect(stats.blockReadBytes == 12 && stats.blockWriteBytes == 9)
-    #expect(stats.capturedAt >= before && stats.capturedAt <= Date())
+    let timestamp = Date(timeIntervalSince1970: 123)
+    let sample = try ContainerStats(data: Data(fixture.utf8), capturedAt: timestamp)
+    #expect(sample.capturedAt == timestamp)
 }
 
 @Test func statsMissingAndOverflowCountersAreUnavailable() async throws {
