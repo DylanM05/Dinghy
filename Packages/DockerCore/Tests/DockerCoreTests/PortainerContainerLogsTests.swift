@@ -79,3 +79,11 @@ private func frame(_ stream: UInt8, _ text: String) -> Data {
         "password= [REDACTED]", "x-api-key=[REDACTED]", "token=[REDACTED]", "password=[REDACTED]"
     ])
 }
+
+@Test func recentLogsRecognizeTTYControlsAndCharacterSetEscapes() async throws {
+    let client = PortainerInventoryClient(address: ServerAddress("https://example.com")!) { _ in
+        Data("\u{1}plain\npass\u{1b}(Bword=example".utf8)
+    }
+    let lines = try await client.fetchRecentLogs(in: logsEnvironment(), containerID: "abc")
+    #expect(lines.map(\.text) == ["\u{1}plain", "password=[REDACTED]"])
+}

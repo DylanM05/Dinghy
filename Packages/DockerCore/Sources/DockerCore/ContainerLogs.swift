@@ -73,8 +73,9 @@ private func decodeContainerLogs(_ data: Data, limit: Int) throws -> [ContainerL
             lastByte[stream] = payload.endIndex - 1
         }
     }
-    // Docker frame streams begin with a control byte; ordinary TTY output is text.
-    if let first = bytes.first, first <= 2 || (bytes.count >= 4 && bytes[1...3].allSatisfy({ $0 == 0 })) {
+    // Check reserved bytes too, since plain TTY text can start with a control byte.
+    if let first = bytes.first, (first <= 3 || bytes.count >= 4),
+       bytes.dropFirst().prefix(3).allSatisfy({ $0 == 0 }) {
         var offset = 0
         while offset < bytes.count {
             guard bytes.count - offset >= 8, (1...2).contains(bytes[offset]),
@@ -106,7 +107,7 @@ private func decodeContainerLogs(_ data: Data, limit: Int) throws -> [ContainerL
 
 private func redactLog(_ text: String) -> String {
     // Remove terminal escapes before matching, so color codes cannot hide a key or value.
-    let ansi = #"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|.)"#
+    let ansi = #"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|[ -/]*[0-~]|.)"#
     let clean = text.replacingOccurrences(of: ansi, with: "", options: .regularExpression)
     // A truncated or empty field can obscure where the next credential starts.
     let pattern = #"(?is)(\b(?:authorization|(?:x[-_])?api[-_ ]?key|(?:access[-_ ]?|refresh[-_ ]?)?token|password|passwd)\b[\"']?\s*[:=]\s*).*"#
