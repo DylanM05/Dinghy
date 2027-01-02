@@ -132,6 +132,9 @@ public final class ServerStore: @unchecked Sendable {
     public func saveActiveServerId(_ id: UUID?) throws {
         try withCredentialLock {
             if let id {
+                guard try loadStoredServers().contains(where: { $0.id == id }) else {
+                    throw ServerStoreError.serverNotFound
+                }
                 defaults.set(id.uuidString, forKey: Keys.activeServerId)
             } else {
                 defaults.removeObject(forKey: Keys.activeServerId)

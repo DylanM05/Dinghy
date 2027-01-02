@@ -4,7 +4,7 @@ Dinghy keeps profile metadata in UserDefaults and credentials in Keychain. Keep 
 
 ## Saving and deleting profiles
 
-`ServerStore` reads the original JSON format under `dinghy.servers.v1`, including profiles without an accepted certificate. It stores the active server UUID under `dinghy.activeServerId.v1`. Deleting the active server clears that selection.
+`ServerStore` reads the original JSON format under `dinghy.servers.v1`, including profiles without an accepted certificate. It stores the active server UUID under `dinghy.activeServerId.v1`. Deleting the active server clears that selection. Selecting a deleted server throws `serverNotFound` and leaves the current selection unchanged.
 
 A missing profile list starts empty. If the list is unreadable, `loadServers()` returns an empty list and connection checks fail. Saves and deletes throw before changing either store. The store encodes changes before updating Keychain and writes the profile list last.
 

@@ -573,7 +573,9 @@ private struct StoreFixture {
     try other.deleteServer(id: first.id)
     #expect(fixture.store.loadActiveServerId() == nil)
     try other.saveActiveServerId(second.id)
-    try fixture.store.deleteServer(id: first.id)
+    #expect(throws: ServerStoreError.serverNotFound) {
+        try fixture.store.saveActiveServerId(first.id)
+    }
     #expect(other.loadActiveServerId() == second.id)
 
     let invalidLock = directory.appendingPathComponent("missing/lock")
