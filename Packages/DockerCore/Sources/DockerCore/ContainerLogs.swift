@@ -1,5 +1,7 @@
 import Foundation
 
+let containerLogsByteLimit = 1_048_576
+
 public enum ContainerLogStream: String, Sendable, Hashable {
     case stdout, stderr, combined
 }
@@ -29,13 +31,16 @@ public extension PortainerInventoryClient {
             ])
         } catch is CancellationError {
             throw CancellationError()
+        } catch ContainerLogsError.responseTooLarge {
+            try Task.checkCancellation()
+            throw ContainerLogsError.responseTooLarge
         } catch PortainerContainerPathError.invalidContainerID {
             throw ContainerLogsError.invalidContainerID
         } catch {
             try Task.checkCancellation()
             throw ContainerLogsError.unavailable
         }
-        guard data.count <= 1_048_576 else { throw ContainerLogsError.responseTooLarge }
+        guard data.count <= containerLogsByteLimit else { throw ContainerLogsError.responseTooLarge }
         return try decodeContainerLogs(data, limit: count)
     }
 }

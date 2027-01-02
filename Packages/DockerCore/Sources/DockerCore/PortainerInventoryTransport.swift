@@ -25,7 +25,7 @@ public final class PortainerInventoryTransport: Sendable {
     public func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         guard !delegate.isInvalidated else { throw CancellationError() }
         guard address.url.scheme?.lowercased() == "https",
-              request.url?.scheme?.lowercased() == "https",
+              let url = request.url, url.scheme?.lowercased() == "https",
               request.httpMethod == "GET",
               request.httpBody == nil, request.httpBodyStream == nil,
               RedirectPolicy.allows(original: address.url, destination: request.url, invalidated: false) else {
@@ -33,12 +33,42 @@ public final class PortainerInventoryTransport: Sendable {
         }
         let result: (Data, URLResponse)
         do {
-            result = try await session.data(for: request)
+            if isContainerLogsURL(url) {
+                result = try await logData(for: request)
+            } else {
+                result = try await session.data(for: request)
+            }
         } catch where delegate.isInvalidated {
             throw CancellationError()
         }
         guard !delegate.isInvalidated else { throw CancellationError() }
         return result
+    }
+
+    private func logData(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let (bytes, response) = try await session.bytes(for: request)
+        defer { bytes.task.cancel() }
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            try Task.checkCancellation()
+            return (Data(), response)
+        }
+        var data = Data()
+        for try await byte in bytes {
+            try Task.checkCancellation()
+            guard data.count < containerLogsByteLimit else {
+                throw ContainerLogsError.responseTooLarge
+            }
+            data.append(byte)
+        }
+        return (data, response)
+    }
+
+    private func isContainerLogsURL(_ url: URL) -> Bool {
+        guard url.lastPathComponent == "logs" else { return false }
+        let base = address.url.appendingPathComponent("api/endpoints").pathComponents
+        let parts = url.pathComponents
+        guard parts.count == base.count + 5, parts.starts(with: base) else { return false }
+        return parts[base.count + 1] == "docker" && parts[base.count + 2] == "containers"
     }
 
     public func invalidate() {
