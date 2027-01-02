@@ -33,6 +33,16 @@ final class LogFilterEngineTests: XCTestCase {
         XCTAssertEqual(LogFilterEngine.filter(lines, query: .init(stream: .combined)), Array(lines.suffix(2)))
     }
 
+    func testDemoSnapshotFilteringAndClearing() throws {
+        let lines = DemoActivity.logs
+        let query = LogFilterQuery(searchText: " SLOW ", stream: .stderr)
+        let warning = try XCTUnwrap(lines.first { $0.stream == .stderr && $0.text.contains("Slow response") })
+        XCTAssertEqual(LogFilterEngine.filter(lines, query: query), [warning])
+        XCTAssertTrue(LogFilterEngine.filter(lines, query: .init(searchText: "slow", stream: .stdout)).isEmpty)
+        XCTAssertTrue(LogFilterEngine.filter(lines, query: .init(stream: .combined)).isEmpty)
+        XCTAssertEqual(LogFilterEngine.filter(lines, query: .init()), lines)
+    }
+
     func testRedactedTextIsPreserved() {
         let line = ContainerLogLine(stream: .combined, text: "token=[REDACTED]")
         XCTAssertEqual(LogFilterEngine.filter([line], query: .init(searchText: "redacted")), [line])

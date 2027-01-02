@@ -12,6 +12,8 @@ Check the capture time, CPU usage, memory usage and memory limit. Network and di
 
 The app requests the last 100 lines. Each entry identifies standard output, standard error or combined terminal output. Common credentials are masked, but logs can still contain sensitive information. Review the text before sharing it.
 
+Use **Search logs** to find text without regard to case, and choose **All**, **stdout**, **stderr** or **combined** to filter by stream. Both filters apply locally to the current snapshot and remain in place when you refresh. If no entries match, tap **Clear filters** to show all entries again.
+
 ![Sample output and warning from the offline demo](container-logs.png)
 
 ## Refresh
