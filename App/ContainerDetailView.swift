@@ -21,7 +21,7 @@ struct ContainerDetailView: View {
             }
             Section("Activity") {
                 NavigationLink("View metrics") { metrics }
-                NavigationLink("View recent logs") { logs }
+                NavigationLink("View recent logs") { RecentLogsView(container: container, source: source) }
             }
             Section("Details") {
                 LabeledContent("Image", value: container.image)
@@ -75,8 +75,14 @@ struct ContainerDetailView: View {
         guard let count = Int64(exactly: value) else { return "\(value.formatted()) bytes" }
         return ByteCountFormatter.string(fromByteCount: count, countStyle: .binary)
     }
+}
 
-    private var logs: some View {
+private struct RecentLogsView: View {
+    let container: ContainerSummary
+    let source: ContainerActivitySource
+    @State private var query = LogFilterQuery()
+
+    var body: some View {
         ActivitySnapshot(title: "Recent logs", container: container.name, source: source) { [source, container] in
             switch source {
             case .demo: return DemoActivity.logs
@@ -84,18 +90,38 @@ struct ContainerDetailView: View {
                 return try await client.fetchRecentLogs(in: environment, containerID: container.id)
             }
         } content: { lines in
+            let filtered = LogFilterEngine.filter(lines, query: query)
+            Section("Filter logs") {
+                TextField("Search logs", text: $query.searchText)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                Picker("Stream", selection: $query.stream) {
+                    Text("All").tag(nil as ContainerLogStream?)
+                    Text("stdout").tag(ContainerLogStream?.some(.stdout))
+                    Text("stderr").tag(ContainerLogStream?.some(.stderr))
+                    Text("combined").tag(ContainerLogStream?.some(.combined))
+                }
+            }
             if lines.isEmpty {
                 ContentUnavailableView("No recent logs", systemImage: "text.alignleft")
             } else {
                 Text("Logs may contain sensitive information. Review them before sharing.")
                     .font(.footnote).foregroundStyle(.secondary)
-                Section {
-                    ForEach(lines.indices, id: \.self) { index in
-                        let line = lines[index]
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(line.stream.rawValue).font(.caption).foregroundStyle(.secondary)
-                            Text(verbatim: line.text).font(.system(.callout, design: .monospaced))
-                                .textSelection(.enabled)
+                if filtered.isEmpty {
+                    ContentUnavailableView {
+                        Label("No matching logs", systemImage: "magnifyingglass")
+                    } actions: {
+                        Button("Clear filters") { query = LogFilterQuery() }
+                    }
+                } else {
+                    Section {
+                        ForEach(filtered.indices, id: \.self) { index in
+                            let line = filtered[index]
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(line.stream.rawValue).font(.caption).foregroundStyle(.secondary)
+                                Text(verbatim: line.text).font(.system(.callout, design: .monospaced))
+                                    .textSelection(.enabled)
+                            }
                         }
                     }
                 }
