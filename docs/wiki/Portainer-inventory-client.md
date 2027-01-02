@@ -14,4 +14,10 @@ The HTTP initializer passes only 2xx responses to the decoder. An empty list nee
 
 The production initializer requires an HTTPS address and a nonempty API key. The custom transport initializer `init(http:address:credentials:)` applies the same validation. The key must contain only printable ASCII characters without whitespace. Invalid input raises `PortainerInventoryConfigurationError` before the client makes a request.
 
-The client sends `X-API-Key` on both routes and ignores other credential fields, including custom headers. The production transport uses system TLS trust, restricts requests to the configured origin, and blocks automatic redirects. Custom transports must enforce these protections themselves.
+The client sends `X-API-Key` on inventory routes and ignores other credential fields, including custom headers. The production transport uses system TLS trust, restricts requests to the configured origin, and blocks automatic redirects. Custom transports must enforce these protections themselves.
+
+## Managed stacks
+
+Call `stacks(in:)` with a discovered environment to read standalone Portainer-managed stack summaries. The client sends `GET api/stacks` with a `filters` query containing the numeric `EndpointID`, preserving the configured proxy path. It requires a positive numeric environment ID and verifies that every returned stack has a matching `EndpointId`, a positive unique ID, and a nonblank name. Invalid responses fail as a whole with `PortainerStackInventoryError.invalidResponse`; an empty JSON array returns an empty list.
+
+Summaries include the ID, name, running or stopped status, and whether a non-null Git configuration exists. Git configuration, environment variables, project paths, and other response fields are not returned. Transport and HTTP errors propagate, and the shared fetch checks cancellation before and after the request. This API does not change dashboard refresh or modify stacks.
