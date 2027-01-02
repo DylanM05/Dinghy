@@ -84,6 +84,16 @@ public struct PortainerInventoryClient: Sendable {
         return try ContainerInventory.decode(from: await fetch(url))
     }
 
+    /// Loads managed stack summaries for one environment without fetching stack details.
+    public func stacks(in environment: PortainerEnvironment) async throws -> [PortainerStackSummary] {
+        guard let endpointID = Int(environment.id), endpointID > 0, String(endpointID) == environment.id else {
+            throw PortainerStackInventoryError.invalidEnvironmentID
+        }
+        let url = address.url.appendingPathComponent("api/stacks")
+            .appending(queryItems: [URLQueryItem(name: "filters", value: "{\"EndpointID\":\(endpointID)}")])
+        return try PortainerStackSummary.decode(from: await fetch(url), endpointID: endpointID)
+    }
+
     func containerData(in environment: PortainerEnvironment, containerID: String, resource: String, query: [URLQueryItem]) async throws -> Data {
         guard !containerID.isEmpty, containerID.utf8.count <= 64,
               containerID.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) }) else {
