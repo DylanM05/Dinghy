@@ -33,12 +33,39 @@ public final class PortainerInventoryTransport: Sendable {
         }
         let result: (Data, URLResponse)
         do {
-            result = try await session.data(for: request)
+            if isContainerLogsURL(request.url!) {
+                let (bytes, response) = try await session.bytes(for: request)
+                defer { bytes.task.cancel() }
+                guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                    guard !delegate.isInvalidated else { throw CancellationError() }
+                    try Task.checkCancellation()
+                    return (Data(), response)
+                }
+                var data = Data()
+                for try await byte in bytes {
+                    try Task.checkCancellation()
+                    guard data.count < containerLogsByteLimit else {
+                        throw ContainerLogsError.responseTooLarge
+                    }
+                    data.append(byte)
+                }
+                result = (data, response)
+            } else {
+                result = try await session.data(for: request)
+            }
         } catch where delegate.isInvalidated {
             throw CancellationError()
         }
         guard !delegate.isInvalidated else { throw CancellationError() }
         return result
+    }
+
+    private func isContainerLogsURL(_ url: URL) -> Bool {
+        let base = address.url.appendingPathComponent("api/endpoints").pathComponents
+        let parts = url.pathComponents
+        guard parts.count == base.count + 5, Array(parts.prefix(base.count)) == base else { return false }
+        return parts[base.count + 1] == "docker" && parts[base.count + 2] == "containers"
+            && parts[base.count + 4] == "logs"
     }
 
     public func invalidate() {

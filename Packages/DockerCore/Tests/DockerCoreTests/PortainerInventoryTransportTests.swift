@@ -104,3 +104,59 @@ private final class BlockingInventoryProtocol: URLProtocol, @unchecked Sendable 
         }
     }
 }
+
+private final class LogsChunkProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let oversized = request.url!.query?.contains("oversized=1") == true || request.url!.query?.contains("follow=0") == true
+        let failed = request.url!.query?.contains("failed=1") == true
+        let response = HTTPURLResponse(url: request.url!, statusCode: failed ? 401 : 200,
+                                       httpVersion: "HTTP/1.1", headerFields: ["Transfer-Encoding": "chunked"])!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if failed {
+            client?.urlProtocol(self, didLoad: Data([65]))
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
+        let chunk = Data(repeating: 65, count: 16_384)
+        for _ in 0..<(containerLogsByteLimit / chunk.count) {
+            client?.urlProtocol(self, didLoad: chunk)
+        }
+        if oversized {
+            client?.urlProtocol(self, didLoad: Data([65]))
+            // Leave the response open: the transport must reject before EOF.
+        } else {
+            client?.urlProtocolDidFinishLoading(self)
+        }
+    }
+    override func stopLoading() {}
+}
+
+@Test func inventoryTransportBoundsChunkedLogsBeforeEOF() async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [LogsChunkProtocol.self]
+    let address = ServerAddress("https://example.com/proxy")!
+    let transport = PortainerInventoryTransport(address: address, configuration: config)
+    let path = "https://example.com/proxy/api/endpoints/42/docker/containers/abc/logs"
+    let (data, _) = try await transport.data(for: URLRequest(url: URL(string: path)!))
+    #expect(data.count == containerLogsByteLimit)
+    await #expect(throws: ContainerLogsError.responseTooLarge) {
+        try await transport.data(for: URLRequest(url: URL(string: path + "?oversized=1")!))
+    }
+    let (failedBody, response) = try await transport.data(for: URLRequest(url: URL(string: path + "?failed=1")!))
+    #expect(failedBody.isEmpty)
+    #expect((response as? HTTPURLResponse)?.statusCode == 401)
+}
+
+@Test func productionClientReportsOversizedLogs() async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [LogsChunkProtocol.self]
+    let address = ServerAddress("https://example.com")!
+    let credentials = ServerCredentials(apiKey: "key")
+    let client = try PortainerInventoryClient(address: address, credentials: credentials, configuration: config)
+    let environment = try #require(PortainerEnvironmentDiscovery.decode(from: Data(#"[{"Id":42,"Name":"Local","Type":1,"Status":1}]"#.utf8)).environments.first)
+    await #expect(throws: ContainerLogsError.responseTooLarge) {
+        try await client.fetchRecentLogs(in: environment, containerID: "abc")
+    }
+}
