@@ -16,6 +16,6 @@ Open **Explore demo** on the welcome screen to search sample containers offline.
 
 Tap a container in either dashboard or in search results. The detail screen shows the state, health, image, ID and any fault. When available, it also shows the creation date, Compose project and service, and port mappings.
 
-Details come from the last inventory load. Opening the screen makes no network request. Raw labels, status text and environment variables stay out of the view.
+Details come from the last inventory load. Opening the screen makes no network request. Choose [metrics or recent logs](Container-activity.md) to load a snapshot. Raw labels, status text and environment variables stay out of the view.
 
 ![Jellyfin details with sample data](container-details.png)

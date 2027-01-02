@@ -1,7 +1,19 @@
-# Container activity
+# Container metrics and logs
 
-Open a container from the dashboard, including search results, and choose **View metrics** or **View recent logs**. Each screen requests a snapshot only when opened. Refresh fetches a new snapshot; failures offer retry and retain the last successful snapshot. Leaving the screen cancels or invalidates pending work.
+Open a container from the dashboard or search results. Under **Activity**, choose **View metrics** or **View recent logs**. To try both screens offline, choose **Explore demo** and open **jellyfin**.
 
-Metrics show CPU, memory usage and limit, cumulative network and block counters, and capture time. Unavailable values are labeled. Recent logs show the stream source and literal text; an empty snapshot is labeled. Logs can contain sensitive information even after server-side or client-side filtering, so review them before sharing.
+## Metrics
 
-The demo uses synthetic local samples and makes no network requests. Connected snapshots use the current session and selected environment.
+Check the capture time, CPU usage, memory usage and memory limit. Network and disk totals show cumulative bytes. A missing counter appears as **Not available**.
+
+![Sample metrics for jellyfin](container-metrics.png)
+
+## Recent logs
+
+The app requests the last 100 lines. Each entry identifies standard output, standard error or combined terminal output. Common credentials are masked, but logs can still contain sensitive information. Review the text before sharing it.
+
+![Sample output and warning from the offline demo](container-logs.png)
+
+## Refresh
+
+Each screen loads once when you open it. Tap **Refresh** for a new snapshot. If a refresh fails, the previous snapshot stays visible. Tap **Retry** to try again.

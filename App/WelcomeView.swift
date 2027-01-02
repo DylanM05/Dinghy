@@ -68,7 +68,7 @@ private struct DemoDashboardView: View {
 
     var body: some View {
         List {
-            DashboardInventoryRows(inventory: Self.inventory, query: query)
+            DashboardInventoryRows(inventory: Self.inventory, query: query, source: .demo)
             Section { Text("Demo data is read-only and works offline.").font(.footnote).foregroundStyle(.secondary) }
         }
         .searchable(text: $query, prompt: "Search name, image, or stack")
@@ -79,7 +79,7 @@ private struct DemoDashboardView: View {
 private struct DashboardInventoryRows: View {
     let inventory: DashboardInventory
     let query: String
-    var source: ContainerActivitySource = .demo
+    let source: ContainerActivitySource
 
     var body: some View {
         if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
