@@ -12,4 +12,10 @@ Open **Explore demo** on the welcome screen to search sample containers offline.
 
 ![Demo dashboard grouped by Compose project](demo-dashboard.png)
 
-Select a container in the demo or Portainer dashboard, including a search result or standalone container, to view its read-only details. The screen uses the inventory snapshot already loaded: name, state, health, any fault, image, ID, creation date, Compose project and service, and available port mappings. Missing optional metadata is omitted. Opening details does not inspect the container or make another request, and raw labels, status text, and environment variables are not displayed.
+## Container details
+
+Tap a container in either dashboard or in search results. The detail screen shows the state, health, image, ID and any fault. When available, it also shows the creation date, Compose project and service, and port mappings.
+
+Details come from the last inventory load. Opening the screen makes no network request. Raw labels, status text and environment variables stay out of the view.
+
+![Jellyfin details with sample data](container-details.png)
