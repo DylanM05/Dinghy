@@ -22,3 +22,14 @@ public struct ContainerRates: Equatable, Sendable {
         )
     }
 }
+
+/// A successful metrics sample and rates since the preceding successful sample.
+public struct ContainerMetricsSnapshot: Sendable {
+    public let stats: ContainerStats
+    public let rates: ContainerRates?
+
+    public init(stats: ContainerStats, previous: ContainerMetricsSnapshot? = nil) {
+        self.stats = stats
+        self.rates = previous.map { ContainerRates.between($0.stats, stats) }
+    }
+}

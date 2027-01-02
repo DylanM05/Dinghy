@@ -1,4 +1,4 @@
-import DockerCore
+@testable import DockerCore
 import Testing
 
 private actor DelayedActivity {
@@ -43,3 +43,30 @@ private actor DelayedActivity {
 }
 
 private struct TestFailure: Error {}
+
+@Test @MainActor func metricsUseConsecutiveSuccessfulSamples() async {
+    let state = ActivityLoadState<ContainerMetricsSnapshot>()
+    let first = DemoActivity.metrics(after: 0)
+    let second = DemoActivity.metrics(after: 2)
+    let third = ContainerStats(
+        cpuPercent: nil, memoryUsageBytes: nil, memoryLimitBytes: 0,
+        capturedAt: second.capturedAt.addingTimeInterval(2),
+        networkRxBytes: second.networkRxBytes, networkTxBytes: nil,
+        blockReadBytes: nil, blockWriteBytes: 0
+    )
+    func combine(_ previous: ContainerMetricsSnapshot?, _ current: ContainerMetricsSnapshot) -> ContainerMetricsSnapshot {
+        ContainerMetricsSnapshot(stats: current.stats, previous: previous)
+    }
+    await state.load({ ContainerMetricsSnapshot(stats: first) }, combine: combine)
+    #expect(state.value?.rates == nil)
+    await state.load({ throw TestFailure() }, combine: combine)
+    #expect(state.failed)
+    #expect(state.value?.stats == first)
+    await state.load({ ContainerMetricsSnapshot(stats: second) }, combine: combine)
+    #expect(state.value?.rates?.networkRxPerSecond == 128_000)
+    #expect(state.value?.rates?.blockWritePerSecond == 16_000)
+    await state.load({ ContainerMetricsSnapshot(stats: third) }, combine: combine)
+    #expect(state.value?.stats == third)
+    #expect(state.value?.rates?.networkRxPerSecond == 0)
+    #expect(state.value?.rates?.blockWritePerSecond == nil)
+}
