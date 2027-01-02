@@ -32,7 +32,7 @@ public enum ComposeInventory {
             }
         }
 
-        let projects = groups.map { name, containers in
+        let projects = groups.map { (name, containers) -> ComposeProject in
             let members = sorted(containers)
             let running = members.lazy.filter { $0.state == .running }.count
             let status: ComposeProjectStatus
