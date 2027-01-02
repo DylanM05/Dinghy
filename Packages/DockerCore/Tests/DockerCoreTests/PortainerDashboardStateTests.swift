@@ -4,12 +4,14 @@ import Testing
 
 private actor DashboardFixture {
     var endpoints = #"[{"Id":1,"Name":"One","Type":1,"Status":1},{"Id":2,"Name":"Two","Type":2,"Status":1}]"#
+    var inventories: [String: String] = [:]
     var failingIDs: Set<String> = []
     var requests: [String] = []
     var delayed: CheckedContinuation<Data, Error>?
     var delayID: String?
 
     func setEndpoints(_ value: String) { endpoints = value }
+    func setInventory(_ value: String, for id: String) { inventories[id] = value }
     func setFailure(_ ids: Set<String>) { failingIDs = ids }
     func setDelay(_ id: String) { delayID = id }
     func paths() -> [String] { requests }
@@ -33,6 +35,7 @@ private actor DashboardFixture {
             delayID = nil
             return try await withCheckedThrowingContinuation { delayed = $0 }
         }
+        if let inventory = inventories[id] { return Data(inventory.utf8) }
         return Data("[{\"Id\":\"\(id)\",\"Names\":[\"/container-\(id)\"]}]".utf8)
     }
 }
@@ -108,4 +111,28 @@ private actor DashboardFixture {
     #expect(state.lastSuccess == timestamp)
     #expect(state.containers?.first?.name == "container-1")
     #expect(!state.loading)
+}
+
+@Test @MainActor func groupingTracksRefreshFailureAndSelection() async {
+    let fixture = DashboardFixture()
+    await fixture.setInventory(#"[{"Id":"a","Names":["/app"],"State":"running","Labels":{"com.docker.compose.project":"web"}},{"Id":"b","Names":["/db"],"State":"exited","Labels":{"com.docker.compose.project":"web"}},{"Id":"c","Names":["/solo"]}]"#, for: "1")
+    let state = dashboard(fixture)
+    await state.load()
+    #expect(state.groupedInventory?.projects.first?.status == .partial)
+    #expect(state.groupedInventory?.standalone.map(\.name) == ["solo"])
+
+    await fixture.setInventory(#"[{"Id":"a","Names":["/app"],"State":"running","Labels":{"com.docker.compose.project":"new"}}]"#, for: "1")
+    await state.load(discover: false)
+    #expect(state.groupedInventory?.projects.map(\.name) == ["new"])
+    #expect(state.groupedInventory?.projects.first?.status == .running)
+    #expect(state.groupedInventory?.standalone.isEmpty == true)
+    await fixture.setFailure(["1"])
+    await state.load(discover: false)
+    #expect(state.groupedInventory?.projects.map(\.name) == ["new"])
+
+    state.selectEnvironment(id: "2")
+    #expect(state.groupedInventory == nil)
+    await state.load(discover: false)
+    #expect(state.groupedInventory?.projects.isEmpty == true)
+    #expect(state.groupedInventory?.standalone.map(\.name) == ["container-2"])
 }

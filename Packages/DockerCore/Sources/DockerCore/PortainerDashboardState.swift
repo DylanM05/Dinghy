@@ -7,6 +7,7 @@ public final class PortainerDashboardState {
     public private(set) var discovery: PortainerEnvironmentDiscovery?
     public private(set) var selectedEnvironment: PortainerEnvironment?
     public private(set) var containers: [ContainerSummary]?
+    public private(set) var groupedInventory: (projects: [ComposeProject], standalone: [ContainerSummary])?
     public private(set) var lastSuccess: Date?
     public private(set) var errorMessage: String?
     public private(set) var loading = false
@@ -24,6 +25,7 @@ public final class PortainerDashboardState {
         generation += 1
         selectedEnvironment = environment
         containers = nil
+        groupedInventory = nil
         lastSuccess = nil
         errorMessage = nil
         loading = true
@@ -46,6 +48,7 @@ public final class PortainerDashboardState {
                 let environment = found.environment(preferredID: selectedEnvironment?.id)
                 if environment?.id != selectedEnvironment?.id {
                     containers = nil
+                    groupedInventory = nil
                     lastSuccess = nil
                 }
                 selectedEnvironment = environment
@@ -55,6 +58,7 @@ public final class PortainerDashboardState {
             try Task.checkCancellation()
             guard generation == request else { return }
             containers = inventory
+            groupedInventory = ComposeInventory.group(containers: inventory)
             lastSuccess = Date()
         } catch {
             guard generation == request, !Task.isCancelled, !(error is CancellationError) else { return }

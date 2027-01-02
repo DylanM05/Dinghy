@@ -59,28 +59,51 @@ private struct DemoDashboardView: View {
         .init(id: "demo-traefik", name: "traefik", image: "traefik:v3.2", state: .running, health: .healthy)
     ]
 
+    private static let groupedInventory = ComposeInventory.group(containers: containers)
+
     var body: some View {
-        let results = ContainerInventory.search(Self.containers, query: query)
         List {
-            if !results.isEmpty {
-                Section {
-                    ForEach(results) { container in
-                        ContainerRow(container: container)
-                    }
-                } header: {
-                    Text("Sample containers")
-                } footer: {
-                    Text("Demo data is read-only and works offline.")
-                }
-            }
-        }
-        .overlay {
-            if results.isEmpty {
-                ContentUnavailableView.search(text: query)
-            }
+            DashboardInventoryRows(containers: Self.containers, grouped: Self.groupedInventory, query: query)
+            Section { Text("Demo data is read-only and works offline.").font(.footnote).foregroundStyle(.secondary) }
         }
         .searchable(text: $query, prompt: "Search name, image, or stack")
         .navigationTitle("Demo dashboard")
+    }
+}
+
+private struct DashboardInventoryRows: View {
+    let containers: [ContainerSummary]
+    let grouped: (projects: [ComposeProject], standalone: [ContainerSummary])
+    let query: String
+
+    var body: some View {
+        if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let results = ContainerInventory.search(containers, query: query)
+            if results.isEmpty {
+                ContentUnavailableView.search(text: query)
+            } else {
+                Section("Containers") {
+                    ForEach(results) { container in ContainerRow(container: container) }
+                }
+            }
+        } else {
+            ForEach(grouped.projects) { project in
+                Section {
+                    ForEach(project.containers) { container in ContainerRow(container: container) }
+                } header: {
+                    HStack {
+                        Text(project.name)
+                        Spacer()
+                        Text(project.status.rawValue.capitalized)
+                    }
+                }
+            }
+            if !grouped.standalone.isEmpty {
+                Section("Standalone") {
+                    ForEach(grouped.standalone) { container in ContainerRow(container: container) }
+                }
+            }
+        }
     }
 }
 
@@ -212,17 +235,8 @@ private struct PortainerDashboardView: View {
                     }
                     if let containers = state.containers, containers.isEmpty {
                         ContentUnavailableView("No containers", systemImage: "shippingbox", description: Text("This environment has no containers."))
-                    } else if let containers = state.containers {
-                        let results = ContainerInventory.search(containers, query: query)
-                        if results.isEmpty {
-                            ContentUnavailableView.search(text: query)
-                        } else {
-                            Section("Containers") {
-                                ForEach(results) { container in
-                                    ContainerRow(container: container)
-                                }
-                            }
-                        }
+                    } else if let containers = state.containers, let grouped = state.groupedInventory {
+                        DashboardInventoryRows(containers: containers, grouped: grouped, query: query)
                     }
                 } else {
                     ContentUnavailableView("No supported environments", systemImage: "server.rack", description: Text("Portainer did not return a supported environment."))
